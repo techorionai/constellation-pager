@@ -188,31 +188,3 @@ func TestI6_ListFilters(t *testing.T) {
 		t.Fatalf("%d alerts, want 4", n)
 	}
 }
-
-// I15: the 6 alert source operations with all scopes, and the Grafana intake with
-// no token, give 501 not_implemented.
-func TestI15_NotImplemented(t *testing.T) {
-	srv := started(t)
-	admin := adminToken(t)
-	id := uuid.NewString()
-	for _, tc := range []struct {
-		method, path string
-		body         []byte
-	}{
-		{http.MethodGet, "/v1/alert-sources", nil},
-		{http.MethodPost, "/v1/alert-sources", jsonBody(t, map[string]string{"name": "grafana-main", "kind": "grafana"})},
-		{http.MethodGet, "/v1/alert-sources/" + id, nil},
-		{http.MethodPatch, "/v1/alert-sources/" + id, jsonBody(t, map[string]string{"name": "other"})},
-		{http.MethodDelete, "/v1/alert-sources/" + id, nil},
-		{http.MethodPost, "/v1/alert-sources/" + id + "/rotate-token", jsonBody(t, map[string]int{"gracePeriodSeconds": 0})},
-	} {
-		resp := srv.Do(t, tc.method, tc.path, admin, tc.body)
-		if resp.Status != http.StatusNotImplemented || resp.Code(t) != "not_implemented" {
-			t.Errorf("%s %s: status = %d, body = %s", tc.method, tc.path, resp.Status, resp.Body)
-		}
-	}
-	resp := srv.Do(t, http.MethodPost, "/v1/intake/grafana", "", jsonBody(t, map[string]any{"version": "1", "alerts": []any{}}))
-	if resp.Status != http.StatusNotImplemented || resp.Code(t) != "not_implemented" {
-		t.Errorf("grafana intake: status = %d, body = %s", resp.Status, resp.Body)
-	}
-}

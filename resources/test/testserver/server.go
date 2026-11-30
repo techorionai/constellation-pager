@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -18,6 +20,8 @@ import (
 	clientvk "github.com/techorionai/constellation-platform-go/clients/valkey"
 	platformconfig "github.com/techorionai/constellation-platform-go/config"
 	"github.com/techorionai/constellation-platform-go/retention"
+	"github.com/techorionai/constellation-platform-go/streams"
+	valkeygo "github.com/valkey-io/valkey-go"
 
 	"github.com/techorionai/constellation-pager/internal/config"
 	"github.com/techorionai/constellation-pager/internal/services"
@@ -32,6 +36,8 @@ type settings struct {
 	noACL                      bool
 	valkeyUser, valkeyPassword string
 	panicPath                  bool
+	group, startID             string
+	consumer                   func(*streams.ConsumerOptions)
 }
 
 // Option changes a test server.
@@ -52,6 +58,19 @@ func WithClock(now func() time.Time) Option { return func(s *settings) { s.clock
 // read selector of the identity stream, and the audit producer selector of
 // platform-go, as in production.
 func WithDefaultValkeyUser() Option { return func(s *settings) { s.noACL = true } }
+
+// WithEventGroup sets the consumer group and the start ID of the event consumer.
+// Without this option, each server has a group of its own with the start ID "$",
+// so that the events of other tests do not reach it. The group must be pager.<name>.
+func WithEventGroup(group, startID string) Option {
+	return func(s *settings) { s.group, s.startID = group, startID }
+}
+
+// WithConsumerOptions changes the options of the event consumer, for example a
+// short claim time.
+func WithConsumerOptions(f func(*streams.ConsumerOptions)) Option {
+	return func(s *settings) { s.consumer = f }
+}
 
 // PanicPath is the path of the test route that panics. WithPanicRoute adds it.
 const PanicPath = "/test/panic"
@@ -130,8 +149,10 @@ func (e *Env) StartE(t testing.TB, opts ...Option) (*Server, error) {
 	}
 	cfg.Audit.RefusedLimitPerMinute = config.DefaultRefusedLimitPerMinute
 	cfg.Intake.ServiceRateLimitPerMinute = config.DefaultServiceRateLimitPerMinute
+	cfg.Intake.IPRateLimitPerMinute = config.DefaultGrafanaRateLimitPerMinute
+	cfg.Intake.SourceRateLimitPerMinute = config.DefaultGrafanaRateLimitPerMinute
 	job := retention.Config{Interval: time.Hour, BatchSize: retention.DefaultBatchSize}
-	cfg.Retention = config.Retention{Outbox: job, EventStream: job, AuditOutbox: job, AuditStream: job, Alerts: job}
+	cfg.Retention = config.Retention{Outbox: job, EventStream: job, AuditOutbox: job, AuditStream: job, Alerts: job, ProcessedEvents: job}
 	valkeyUser := ""
 	switch {
 	case s.valkeyUser != "":
@@ -164,6 +185,17 @@ func (e *Env) StartE(t testing.TB, opts ...Option) (*Server, error) {
 			panic("test panic with a summary of an alert")
 		})))
 	}
+	group, startID := s.group, s.startID
+	if group == "" {
+		e.mu.Lock()
+		e.dbSeq++
+		group, startID = fmt.Sprintf("pager.t%d", e.dbSeq), "$"
+		e.mu.Unlock()
+	}
+	svcOpts = append(svcOpts, services.WithEventConsumerGroup(group, startID))
+	if s.consumer != nil {
+		svcOpts = append(svcOpts, services.WithConsumerOptions(s.consumer))
+	}
 	app, err := services.Start(context.Background(), cfg, svcOpts...)
 	if err != nil {
 		return nil, err
@@ -172,7 +204,38 @@ func (e *Env) StartE(t testing.TB, opts ...Option) (*Server, error) {
 		App: app, Config: cfg, DB: db, ValkeyUser: valkeyUser,
 		PublicURL: "http://" + app.PublicAddr(), AdminURL: "http://" + app.AdminAddr(),
 	}
+	if err := e.waitGroup(group); err != nil {
+		srv.Stop()
+		return nil, err
+	}
 	return srv, nil
+}
+
+// waitGroup waits until the consumer group exists on the events stream. A test
+// that writes an event after the start needs the group first, because a group
+// with the start ID "$" does not read the older entries.
+func (e *Env) waitGroup(group string) error {
+	c, err := valkeygo.NewClient(valkeygo.ClientOption{
+		InitAddress: []string{strings.TrimPrefix(e.valkeyEndpoint(), "tcp://")}, Password: vkPassword, DisableCache: true,
+	})
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		groups, err := c.Do(context.Background(), c.B().XinfoGroups().Key(InboundStream).Build()).ToArray()
+		if err == nil {
+			for _, g := range groups {
+				m, err := g.AsStrMap()
+				if err == nil && m["name"] == group {
+					return nil
+				}
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return fmt.Errorf("testserver: the consumer group %s does not exist after 30 seconds", group)
 }
 
 // Stop stops the service. It is safe to call it more than one time.

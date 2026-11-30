@@ -65,6 +65,8 @@ type options struct {
 	clock      func() time.Time
 	testRoutes map[string]http.Handler
 	consumer   func(*streams.ConsumerOptions)
+	group      string
+	startID    string
 }
 
 // Option changes the composition. The options are for tests. Production code
@@ -81,6 +83,14 @@ func WithClock(now func() time.Time) Option { return func(o *options) { o.clock 
 // for tests, for example a short claim time. Production code uses the defaults.
 func WithConsumerOptions(f func(*streams.ConsumerOptions)) Option {
 	return func(o *options) { o.consumer = f }
+}
+
+// WithEventConsumerGroup sets the consumer group and the start ID of the event
+// consumer. The option is for tests. The group must be pager or pager.<name>. The
+// start ID is "0" or "$". Production code uses the group pager and the start ID
+// "0".
+func WithEventConsumerGroup(group, startID string) Option {
+	return func(o *options) { o.group, o.startID = group, startID }
 }
 
 // WithTestRoute adds a route for tests. The route runs inside the cache headers
@@ -434,7 +444,7 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	if err := a.startEventConsumer(eventCmd, observe, o.consumer); err != nil {
+	if err := a.startEventConsumer(eventCmd, observe, o); err != nil {
 		return nil, err
 	}
 	a.serve(a.pub, a.pubL, "public")
@@ -682,15 +692,19 @@ func (p purgerSet) Purge(ctx context.Context, params retention.PurgeParams) (int
 // consumer group of the pager reads the retained events from the start of the
 // stream at the first start (plan 002 D8). The consumer never drops a message,
 // so an event stays pending while PostgreSQL is not available.
-func (a *App) startEventConsumer(cmd *commands.EventHandler, observe []decorators.Option, tune func(*streams.ConsumerOptions)) error {
-	group, err := streamsvk.NewGroup(a.kv.Raw, streamsvk.GroupConfig{App: appName, Stream: "events", Group: appName, StartID: "0"})
+func (a *App) startEventConsumer(cmd *commands.EventHandler, observe []decorators.Option, o options) error {
+	name, startID := appName, "0"
+	if o.group != "" {
+		name, startID = o.group, o.startID
+	}
+	group, err := streamsvk.NewGroup(a.kv.Raw, streamsvk.GroupConfig{App: appName, Stream: "events", Group: name, StartID: startID})
 	if err != nil {
 		return fmt.Errorf("make the event consumer group: %w", err)
 	}
 	handler := eventsworker.Handler(decorators.ApplyTracing(decorators.ApplyLogging(cmd, "ConsumeEvent", observe...), "ConsumeEvent"), a.log)
 	opts := streams.ConsumerOptions{NeverDrop: true, Logger: a.log}
-	if tune != nil {
-		tune(&opts)
+	if o.consumer != nil {
+		o.consumer(&opts)
 	}
 	consumer, err := streams.NewConsumer(group, handler, opts)
 	if err != nil {

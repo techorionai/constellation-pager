@@ -472,11 +472,12 @@ const ACLRule = "+@all -@admin -@dangerous -@scripting -function"
 
 // ACLSelectors returns the ACL selectors of the user of the pager service as
 // separate texts, each in parentheses: the producer selector of the own stream,
-// the read selector of the identity stream (the revocation listener, R8), and the audit
-// producer selector of platform-go.
+// the read selector of the identity stream (the revocation listener, R8), the
+// consumer selector of the events stream, and the audit producer selector of
+// platform-go.
 func ACLSelectors() []string {
 	re := regexp.MustCompile(`\([^)]*\)`)
-	out := re.FindAllString(streamsvalkey.ACLSelectors("pager", streamsvalkey.ReadStreams("identity")), -1)
+	out := re.FindAllString(streamsvalkey.ACLSelectors("pager", streamsvalkey.ReadStreams("identity"), streamsvalkey.ConsumeStreams("events")), -1)
 	return append(out, re.FindAllString(streamsvalkey.AuditProducerSelectors("pager"), -1)...)
 }
 
@@ -595,4 +596,13 @@ func (e *Env) APIToken(t testing.TB, userRoles ...string) (value, id string) {
 		t.Fatalf("testserver: insert the token: %v", err)
 	}
 	return value, tokenID
+}
+
+// valkeyEndpoint returns the endpoint of Valkey for the test process.
+func (e *Env) valkeyEndpoint() string {
+	addr, err := e.VK.PortEndpoint(context.Background(), "6379/tcp", "")
+	if err != nil {
+		panic("testserver: valkey endpoint: " + err.Error())
+	}
+	return addr
 }

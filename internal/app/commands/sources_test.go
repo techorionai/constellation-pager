@@ -171,9 +171,7 @@ func TestSourceCommands(t *testing.T) {
 	}
 
 	// 4 changes and a delete: create, update, rotate, rotate, delete.
-	var actions []string
 	for _, rec := range f.audit.entries {
-		actions = append(actions, rec.entry.Action)
 		if !rec.principal {
 			t.Errorf("entry %s has no principal", rec.entry.Action)
 		}

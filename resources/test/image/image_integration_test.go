@@ -44,8 +44,44 @@ func buildImage(ctx context.Context, t *testing.T, root string) string {
 	return tag
 }
 
+// importContainer runs the image with the command alert-sources import and a
+// token file. It returns the exit code and the output.
+func importContainer(ctx context.Context, t *testing.T, env *testserver.Env, image string, vars map[string]string, token string) (int, string) {
+	t.Helper()
+	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
+		ContainerRequest: testcontainers.ContainerRequest{
+			Image:    image,
+			Networks: []string{env.NetworkName()},
+			Env:      vars,
+			Cmd:      []string{"alert-sources", "import", "--name", "grafana", "--kind", "grafana", "--token-file", "/token"},
+			Files: []testcontainers.ContainerFile{{
+				Reader: strings.NewReader(token + "\n"), ContainerFilePath: "/token", FileMode: 0o644,
+			}},
+			WaitingFor: wait.ForExit().WithExitTimeout(2 * time.Minute),
+		},
+		Started: true,
+	})
+	if c != nil {
+		t.Cleanup(func() { _ = testcontainers.TerminateContainer(c) })
+	}
+	if err != nil {
+		t.Fatalf("run the import command: %v", err)
+	}
+	state, err := c.State(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.Logs(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := io.ReadAll(r)
+	return state.ExitCode, string(out)
+}
+
 // I9: build the Dockerfile, run the image with PostgreSQL, Valkey, identity,
-// and the events service, and run the healthcheck command.
+// and the events service, and run the healthcheck command. Then run the import
+// command as a one-shot container 2 times with the same token (plan 002 I9).
 func TestI9_Image(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
@@ -56,12 +92,13 @@ func TestI9_Image(t *testing.T) {
 	t.Cleanup(env.Close)
 
 	image := buildImage(ctx, t, repoRoot(t))
+	vars := env.ContainerEnv(t)
 	app, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
 			Image:        image,
 			ExposedPorts: []string{"8080/tcp", "9090/tcp"},
 			Networks:     []string{env.NetworkName()},
-			Env:          env.ContainerEnv(t),
+			Env:          vars,
 			WaitingFor:   wait.ForHTTP("/readyz").WithPort("9090/tcp").WithStartupTimeout(3 * time.Minute),
 		},
 		Started: true,
@@ -120,5 +157,18 @@ func TestI9_Image(t *testing.T) {
 	}
 	if state.ExitCode != 1 {
 		t.Fatalf("healthcheck with no server: exit code = %d, want 1", state.ExitCode)
+	}
+
+	// The import command: the first run makes the source, the second run changes
+	// nothing, and a token with the wrong form gives exit code 2.
+	token := "pgi_" + strings.Repeat("A", 43)
+	if code, out := importContainer(ctx, t, env, image, vars, token); code != 0 || !strings.Contains(out, "alert source grafana: created") {
+		t.Fatalf("first import: exit code = %d, output = %s", code, out)
+	}
+	if code, out := importContainer(ctx, t, env, image, vars, token); code != 0 || !strings.Contains(out, "alert source grafana: unchanged") {
+		t.Fatalf("second import: exit code = %d, output = %s", code, out)
+	}
+	if code, out := importContainer(ctx, t, env, image, vars, "pgi_bad"); code != 2 || strings.Contains(out, "pgi_bad") {
+		t.Fatalf("import with a bad token: exit code = %d, output = %s", code, out)
 	}
 }

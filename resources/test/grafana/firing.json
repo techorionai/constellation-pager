@@ -1,0 +1,52 @@
+{
+  "receiver": "pager",
+  "status": "firing",
+  "orgId": 1,
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {
+        "alertname": "DiskAlmostFull",
+        "grafana_folder": "Infrastructure",
+        "instance": "host-17",
+        "severity": "critical"
+      },
+      "annotations": {
+        "description": "The disk of host-17 has 3 percent free space.",
+        "summary": "Disk of host-17 is almost full"
+      },
+      "startsAt": "2026-12-01T10:00:00Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "https://grafana.example.com/alerting/grafana/ce7f1a2b3c4d5e/view?orgId=1",
+      "fingerprint": "5f3a0c2b9d1e7a44",
+      "silenceURL": "https://grafana.example.com/alerting/silence/new?alertmanager=grafana&matcher=alertname%3DDiskAlmostFull&orgId=1",
+      "dashboardURL": "https://grafana.example.com/d/abc123?orgId=1",
+      "panelURL": "https://grafana.example.com/d/abc123?orgId=1&viewPanel=2",
+      "values": {
+        "B": 3.1,
+        "C": 1
+      },
+      "valueString": "[ var='B' labels={instance=host-17} value=3.1 ], [ var='C' labels={instance=host-17} value=1 ]"
+    }
+  ],
+  "groupLabels": {
+    "alertname": "DiskAlmostFull"
+  },
+  "commonLabels": {
+    "alertname": "DiskAlmostFull",
+    "grafana_folder": "Infrastructure",
+    "instance": "host-17",
+    "severity": "critical"
+  },
+  "commonAnnotations": {
+    "description": "The disk of host-17 has 3 percent free space.",
+    "summary": "Disk of host-17 is almost full"
+  },
+  "externalURL": "https://grafana.example.com/",
+  "version": "1",
+  "groupKey": "{}:{alertname=\"DiskAlmostFull\"}",
+  "truncatedAlerts": 0,
+  "title": "[FIRING:1] DiskAlmostFull Infrastructure host-17 critical",
+  "state": "alerting",
+  "message": "**Firing**\n\nLabels:\n - alertname = DiskAlmostFull\n - instance = host-17\n"
+}
