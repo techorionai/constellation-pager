@@ -72,3 +72,5 @@ The clients file of identity has these clients:
 | `noroles-svc` | `noroles` | None | Has no role |
 
 The service in a test connects to Valkey with an ACL user like the user of production. A test can use the default user with `WithDefaultValkeyUser`.
+
+Each test server has its own consumer group on the stream of the events service (`pager.t<N>`, start ID `$`). The option `WithEventGroup` sets the group and the start ID. A test writes an event of the events service with `Env.PublishEvent`. The files in `resources/test/grafana/` are Grafana webhook requests in the documented format of version 1. They are not captures of a real Grafana.
