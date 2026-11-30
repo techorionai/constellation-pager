@@ -35,7 +35,7 @@ const Audience = "pager"
 const (
 	// MinMaxConns is the smallest pool size. The migrations take 2
 	// connections, the two relays take 1 each, each retention tick takes 2, and
-	// the event consumer of a later issue takes 1.
+	// the event consumer takes 1.
 	MinMaxConns = 10
 	// MaxRefusedLimitPerMinute is the largest refused limit.
 	MaxRefusedLimitPerMinute = 10000
@@ -45,6 +45,11 @@ const (
 	MaxServiceRateLimitPerMinute = 100000
 	// DefaultServiceRateLimitPerMinute is the default intake limit of one app.
 	DefaultServiceRateLimitPerMinute = 600
+	// MaxGrafanaRateLimitPerMinute is the largest limit of the Grafana intake, for
+	// one client IP address and for one alert source.
+	MaxGrafanaRateLimitPerMinute = 100000
+	// DefaultGrafanaRateLimitPerMinute is the default limit of the Grafana intake.
+	DefaultGrafanaRateLimitPerMinute = 600
 	// MinIntrospectCacheTTL and MaxIntrospectCacheTTL are the limits of the
 	// cache time of an active API token (VISION section 6.3.1).
 	MinIntrospectCacheTTL = time.Second
@@ -61,6 +66,9 @@ const (
 	DefaultAuditRetentionPeriod = 7 * 24 * time.Hour
 	// DefaultAlertRetentionPeriod is the default period of a resolved alert.
 	DefaultAlertRetentionPeriod = 1440 * time.Hour
+	// DefaultProcessedEventsRetentionPeriod is the default period of the rows
+	// that find a duplicate event. It is more than the 3 days of the event stream.
+	DefaultProcessedEventsRetentionPeriod = 168 * time.Hour
 )
 
 // HTTP is the config of the public listener.
@@ -89,6 +97,9 @@ type Retention struct {
 	AuditStream retention.Config `envPrefix:"AUDIT_STREAM__"`
 	// Alerts is the job that deletes the resolved alerts and their activities.
 	Alerts retention.Config `envPrefix:"ALERTS__"`
+	// ProcessedEvents is the job that deletes the rows of processed events and the
+	// rows of the endpoint states.
+	ProcessedEvents retention.Config `envPrefix:"PROCESSED_EVENTS__"`
 }
 
 // Audit is the config of the audit entries.
@@ -103,6 +114,12 @@ type Intake struct {
 	// ServiceRateLimitPerMinute is the maximum number of requests of Alerts_create
 	// for each app in one minute.
 	ServiceRateLimitPerMinute int `env:"SERVICE_RATE_LIMIT_PER_MINUTE" envDefault:"600"`
+	// IPRateLimitPerMinute is the maximum number of requests of the Grafana intake
+	// for each client IP address in one minute. It applies before the token check.
+	IPRateLimitPerMinute int `env:"IP_RATE_LIMIT_PER_MINUTE" envDefault:"600"`
+	// SourceRateLimitPerMinute is the maximum number of requests of the Grafana
+	// intake for each alert source in one minute. It applies after the token check.
+	SourceRateLimitPerMinute int `env:"SOURCE_RATE_LIMIT_PER_MINUTE" envDefault:"600"`
 }
 
 // Introspect is the config of the verifier of personal API tokens. It has the
@@ -219,6 +236,12 @@ func (c Config) Validate() error {
 	if n := c.Intake.ServiceRateLimitPerMinute; n < 1 || n > MaxServiceRateLimitPerMinute {
 		errs = append(errs, fmt.Errorf("%sINTAKE__SERVICE_RATE_LIMIT_PER_MINUTE: must be from 1 to %d", Prefix, MaxServiceRateLimitPerMinute))
 	}
+	if n := c.Intake.IPRateLimitPerMinute; n < 1 || n > MaxGrafanaRateLimitPerMinute {
+		errs = append(errs, fmt.Errorf("%sINTAKE__IP_RATE_LIMIT_PER_MINUTE: must be from 1 to %d", Prefix, MaxGrafanaRateLimitPerMinute))
+	}
+	if n := c.Intake.SourceRateLimitPerMinute; n < 1 || n > MaxGrafanaRateLimitPerMinute {
+		errs = append(errs, fmt.Errorf("%sINTAKE__SOURCE_RATE_LIMIT_PER_MINUTE: must be from 1 to %d", Prefix, MaxGrafanaRateLimitPerMinute))
+	}
 	if ttl := c.Auth.Introspect.CacheTTL; ttl < MinIntrospectCacheTTL || ttl > MaxIntrospectCacheTTL {
 		errs = append(errs, fmt.Errorf("%sAUTH__INTROSPECT__CACHE_TTL: must be from %s to %s", Prefix, MinIntrospectCacheTTL, MaxIntrospectCacheTTL))
 	}
@@ -234,6 +257,7 @@ func (c Config) Validate() error {
 		{"AUDIT_OUTBOX", c.Retention.AuditOutbox},
 		{"AUDIT_STREAM", c.Retention.AuditStream},
 		{"ALERTS", c.Retention.Alerts},
+		{"PROCESSED_EVENTS", c.Retention.ProcessedEvents},
 	} {
 		if err := j.cfg.Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("%sRETENTION__%s__*: %w", Prefix, j.name, err))

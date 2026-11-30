@@ -41,9 +41,11 @@ const (
 	// CodeContentTooLarge is the code of the 413 Problem of a body that is too
 	// large.
 	CodeContentTooLarge = "content_too_large"
-	// CodeNotImplemented is the code of the 501 Problem of an operation that a
-	// later issue adds.
-	CodeNotImplemented = "not_implemented"
+	// CodeUnsupportedMediaType is the code of the 415 Problem of a body with a
+	// media type that the route does not take.
+	CodeUnsupportedMediaType = "unsupported_media_type"
+	// CodeInvalidIntakeToken is the code of the 401 Problem of the Grafana intake.
+	CodeInvalidIntakeToken = "invalid_intake_token"
 )
 
 // Cache headers of each response (contract decision D14).
@@ -125,12 +127,20 @@ func CheckAuditRoutes(table ScopeTable) error {
 
 // Server implements the generated strict server interface.
 type Server struct {
-	d      Deps
-	log    *slog.Logger
-	authMW func(http.Handler) http.Handler
+	d       Deps
+	log     *slog.Logger
+	authMW  func(http.Handler) http.Handler
+	metrics intakeMetrics
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
+
+// IntakeLimiter counts the requests of the Grafana intake. Each method returns a
+// 429 error when the key is over its limit.
+type IntakeLimiter interface {
+	CheckIP(ctx context.Context, ip string) error
+	CheckSource(ctx context.Context, sourceID string) error
+}
 
 // Deps are the use cases that the handlers call, and the token check of /v1.
 type Deps struct {
@@ -140,6 +150,20 @@ type Deps struct {
 	GetAlert         executor.ExecutorWithReturn[queries.GetAlert, domain.Alert]
 	ListAlerts       executor.ExecutorWithReturn[queries.ListAlerts, queries.ListAlertsResult]
 	ListActivities   executor.ExecutorWithReturn[queries.ListActivities, queries.ListActivitiesResult]
+
+	CreateSource      executor.ExecutorWithReturn[commands.CreateSource, commands.SourceWithToken]
+	UpdateSource      executor.ExecutorWithReturn[commands.UpdateSource, domain.AlertSource]
+	DeleteSource      executor.ExecutorWithReturn[commands.DeleteSource, struct{}]
+	RotateSourceToken executor.ExecutorWithReturn[commands.RotateSourceToken, commands.SourceWithToken]
+	GetSource         executor.ExecutorWithReturn[queries.GetSource, domain.AlertSource]
+	ListSources       executor.ExecutorWithReturn[queries.ListSources, queries.ListSourcesResult]
+
+	// The Grafana intake. IntakeLimits are the rate limits of the intake.
+	// VerifyIntakeToken finds the alert source of a token. GrafanaIntake maps and
+	// stores the alerts. Without them, the intake fails with a 500 Problem.
+	IntakeLimits      IntakeLimiter
+	VerifyIntakeToken executor.ExecutorWithReturn[queries.VerifyIntakeToken, queries.IntakeSource]
+	GrafanaIntake     executor.ExecutorWithReturn[commands.GrafanaIntake, struct{}]
 
 	// Verifier checks the bearer token of each /v1 request. Scopes gives the
 	// scopes of each /v1 operation. Without them, each /v1 request fails with
@@ -168,7 +192,7 @@ func New(d Deps) *Server {
 	if log == nil {
 		log = slog.Default()
 	}
-	s := &Server{d: d, log: log}
+	s := &Server{d: d, log: log, metrics: newIntakeMetrics()}
 	if d.Verifier != nil {
 		s.authMW = auth.Middleware(d.Verifier)
 	}
@@ -275,11 +299,11 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		}
 		scopes, ok := s.d.Scopes[r.Pattern]
 		if ok && len(scopes) == 0 && r.Pattern == grafanaPattern {
-			// The Grafana intake has no bearer token of the platform. The intake
-			// token check comes in a later issue. Until then the route returns 501
-			// here, before the generated code reads and decodes the body, so a
-			// caller with no token cannot make the service parse a large body.
-			s.writeProblem(w, r, http.StatusNotImplemented, CodeNotImplemented, "Not implemented", "This operation is not implemented yet.")
+			// The Grafana intake has no bearer token of the platform. It has its own
+			// checks, in the order of the contract. The generated code does not read
+			// the body, so a caller with no valid token cannot make the service parse
+			// a large body.
+			s.grafanaIntake(w, r)
 			return
 		}
 		if !ok || s.authMW == nil {
@@ -423,9 +447,4 @@ func (s *Server) writeValidation(w http.ResponseWriter, r *http.Request, ve *app
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(http.StatusUnprocessableEntity)
 	_ = json.NewEncoder(w).Encode(p)
-}
-
-// notImplemented is the error of an operation that a later issue adds.
-func notImplemented() error {
-	return apperrors.NewProblem(http.StatusNotImplemented, CodeNotImplemented, "This operation is not implemented yet.")
 }

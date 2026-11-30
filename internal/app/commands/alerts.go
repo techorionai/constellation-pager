@@ -90,16 +90,26 @@ func (d AlertDeps) writeEvent(ctx context.Context, typ, alertID string, data map
 // no details, and no label value, because they can have personal data or host
 // names.
 func AuditEntry(action, summary string, a domain.Alert, now time.Time) audit.Entry {
+	return AuditEntryWith(action, summary, a, now, nil)
+}
+
+// AuditEntryWith is AuditEntry with more detail fields, for example the ID of the
+// alert source.
+func AuditEntryWith(action, summary string, a domain.Alert, now time.Time, extra map[string]any) audit.Entry {
+	details := map[string]any{
+		"originKind": string(a.Origin.Kind),
+		"dedupKey":   a.DedupKey,
+		"severity":   string(a.Severity),
+	}
+	for k, v := range extra {
+		details[k] = v
+	}
 	return audit.Entry{
 		Action:  action,
 		Target:  &audit.Target{Type: TargetAlert, ID: a.ID},
 		Summary: summary,
-		Details: map[string]any{
-			"originKind": string(a.Origin.Kind),
-			"dedupKey":   a.DedupKey,
-			"severity":   string(a.Severity),
-		},
-		Time: now,
+		Details: details,
+		Time:    now,
 	}
 }
 
@@ -235,46 +245,12 @@ func (h *IntakeHandler) Execute(ctx context.Context, cmd Intake) (IntakeResult, 
 }
 
 func (h *IntakeHandler) trigger(ctx context.Context, origin domain.Origin, in domain.Intake) (IntakeResult, error) {
-	id, err := h.d.NewID()
-	if err != nil {
-		return IntakeResult{}, fmt.Errorf("make the alert ID: %w", err)
-	}
 	now := timestamp(h.d.Now)
-	labels := in.Labels
-	if labels == nil {
-		labels = map[string]string{}
-	}
-	a := domain.Alert{
-		ID: id, Origin: origin, DedupKey: in.DedupKey, Status: domain.StatusTriggered, Severity: in.Severity,
-		Summary: in.Summary, Details: in.Details, Labels: labels, Links: []domain.Link{}, Resource: in.Resource,
-		OccurrenceCount: 1, FirstTriggeredAt: now, LastTriggeredAt: now, CreatedAt: now, UpdatedAt: now,
-	}
 	var res IntakeResult
-	err = h.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		r, err := h.d.Store.Trigger(ctx, a)
-		if err != nil {
-			return err
-		}
-		res = IntakeResult{Outcome: OutcomeGrouped, AlertID: r.Alert.ID}
-		if !r.Created {
-			// A grouped trigger writes no activity, no audit entry, and no event
-			// (decision D7).
-			return nil
-		}
-		res.Outcome = OutcomeCreated
-		act, err := h.d.newActivity(r.Alert, domain.ActivityTriggered, now, nil)
-		if err != nil {
-			return err
-		}
-		if err := h.d.Store.AddActivity(ctx, act); err != nil {
-			return err
-		}
-		if err := h.d.writeAudit(ctx, AuditEntry(ActionAlertTrigger, "Alert triggered", r.Alert, now)); err != nil {
-			return err
-		}
-		return h.d.writeEvent(ctx, EventTriggered, r.Alert.ID, map[string]any{
-			"alertId": r.Alert.ID, "originKind": string(r.Alert.Origin.Kind), "severity": string(r.Alert.Severity),
-		})
+	err := h.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		r, err := h.d.triggerIn(ctx, origin, in, now, nil)
+		res = r
+		return err
 	}, transaction.Name("alert_trigger"))
 	if err != nil {
 		return IntakeResult{}, h.d.failure(ctx, err)
@@ -284,29 +260,89 @@ func (h *IntakeHandler) trigger(ctx context.Context, origin domain.Origin, in do
 
 func (h *IntakeHandler) resolve(ctx context.Context, origin domain.Origin, in domain.Intake) (IntakeResult, error) {
 	now := timestamp(h.d.Now)
-	res := IntakeResult{Outcome: OutcomeIgnored}
+	var res IntakeResult
 	err := h.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
-		a, ok, err := h.d.Store.ResolveOpen(ctx, origin.Key(), in.DedupKey, now, domain.Resolver{Kind: domain.ResolverOrigin})
-		if err != nil || !ok {
-			return err
-		}
-		res = IntakeResult{Outcome: OutcomeResolved, AlertID: a.ID}
-		act, err := h.d.newActivity(a, domain.ActivityResolved, now, nil)
-		if err != nil {
-			return err
-		}
-		if err := h.d.Store.AddActivity(ctx, act); err != nil {
-			return err
-		}
-		if err := h.d.writeAudit(ctx, AuditEntry(ActionAlertResolve, "Alert resolved", a, now)); err != nil {
-			return err
-		}
-		return h.d.writeEvent(ctx, EventResolved, a.ID, map[string]any{"alertId": a.ID, "resolvedBy": string(domain.ResolverOrigin)})
+		r, err := h.d.resolveIn(ctx, origin, in.DedupKey, now, nil)
+		res = r
+		return err
 	}, transaction.Name("alert_intake_resolve"))
 	if err != nil {
 		return IntakeResult{}, h.d.failure(ctx, err)
 	}
 	return res, nil
+}
+
+// triggerIn adds the alert or counts the trigger on the open alert of the key, in
+// the transaction of the context. A new alert also gets its activity, its audit
+// entry, and its event. extra gives more detail fields for the audit entry.
+func (d AlertDeps) triggerIn(ctx context.Context, origin domain.Origin, in domain.Intake, now time.Time, extra map[string]any) (IntakeResult, error) {
+	id, err := d.NewID()
+	if err != nil {
+		return IntakeResult{}, fmt.Errorf("make the alert ID: %w", err)
+	}
+	labels := in.Labels
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	links := in.Links
+	if links == nil {
+		links = []domain.Link{}
+	}
+	a := domain.Alert{
+		ID: id, Origin: origin, DedupKey: in.DedupKey, Status: domain.StatusTriggered, Severity: in.Severity,
+		Summary: in.Summary, Details: in.Details, Labels: labels, Links: links, Resource: in.Resource,
+		OccurrenceCount: 1, FirstTriggeredAt: now, LastTriggeredAt: now, CreatedAt: now, UpdatedAt: now,
+	}
+	r, err := d.Store.Trigger(ctx, a)
+	if err != nil {
+		return IntakeResult{}, err
+	}
+	if !r.Created {
+		// A grouped trigger writes no activity, no audit entry, and no event
+		// (decision D7).
+		return IntakeResult{Outcome: OutcomeGrouped, AlertID: r.Alert.ID}, nil
+	}
+	act, err := d.newActivity(r.Alert, domain.ActivityTriggered, now, nil)
+	if err != nil {
+		return IntakeResult{}, err
+	}
+	if err := d.Store.AddActivity(ctx, act); err != nil {
+		return IntakeResult{}, err
+	}
+	if err := d.writeAudit(ctx, AuditEntryWith(ActionAlertTrigger, "Alert triggered", r.Alert, now, extra)); err != nil {
+		return IntakeResult{}, err
+	}
+	err = d.writeEvent(ctx, EventTriggered, r.Alert.ID, map[string]any{
+		"alertId": r.Alert.ID, "originKind": string(r.Alert.Origin.Kind), "severity": string(r.Alert.Severity),
+	})
+	if err != nil {
+		return IntakeResult{}, err
+	}
+	return IntakeResult{Outcome: OutcomeCreated, AlertID: r.Alert.ID}, nil
+}
+
+// resolveIn resolves the open alert of the key by its origin, in the transaction
+// of the context. It writes no change if the key has no open alert.
+func (d AlertDeps) resolveIn(ctx context.Context, origin domain.Origin, dedupKey string, now time.Time, extra map[string]any) (IntakeResult, error) {
+	a, ok, err := d.Store.ResolveOpen(ctx, origin.Key(), dedupKey, now, domain.Resolver{Kind: domain.ResolverOrigin})
+	if err != nil || !ok {
+		return IntakeResult{Outcome: OutcomeIgnored}, err
+	}
+	act, err := d.newActivity(a, domain.ActivityResolved, now, nil)
+	if err != nil {
+		return IntakeResult{}, err
+	}
+	if err := d.Store.AddActivity(ctx, act); err != nil {
+		return IntakeResult{}, err
+	}
+	if err := d.writeAudit(ctx, AuditEntryWith(ActionAlertResolve, "Alert resolved", a, now, extra)); err != nil {
+		return IntakeResult{}, err
+	}
+	err = d.writeEvent(ctx, EventResolved, a.ID, map[string]any{"alertId": a.ID, "resolvedBy": string(domain.ResolverOrigin)})
+	if err != nil {
+		return IntakeResult{}, err
+	}
+	return IntakeResult{Outcome: OutcomeResolved, AlertID: a.ID}, nil
 }
 
 // AcknowledgeAlert is the command that acknowledges an alert.

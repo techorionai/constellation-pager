@@ -175,6 +175,8 @@ type Intake struct {
 	Details  *string
 	Labels   map[string]string
 	Resource *Resource
+	// Links are the links of an alert from a source that gives links.
+	Links []Link
 }
 
 // Validate checks the intake request against the limits of the contract. A

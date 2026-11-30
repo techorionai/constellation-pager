@@ -15,6 +15,7 @@ import (
 const (
 	OpAlertsList     = "Alerts_list"
 	OpActivitiesList = "AlertActivities_list"
+	OpSourcesList    = "AlertSources_list"
 )
 
 // checkBytes is the length of the check value at the end of a token.
