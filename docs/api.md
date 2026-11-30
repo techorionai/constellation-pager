@@ -14,10 +14,15 @@ Each response, also an error response, has `Cache-Control: no-store` and `Pragma
 | `AlertActivities_list` | `GET /v1/alerts/{id}/activities` | `pager:alert:read` | Works |
 | `Alerts_acknowledge` | `POST /v1/alerts/{id}/acknowledge` | `pager:alert:manage` | Works |
 | `Alerts_resolve` | `POST /v1/alerts/{id}/resolve` | `pager:alert:manage` | Works |
-| `AlertSources_*` (6 operations) | `/v1/alert-sources` | `pager:source:read` or `pager:source:write` | 501 `not_implemented` |
-| `GrafanaIntake_receive` | `POST /v1/intake/grafana` | None | 501 `not_implemented` |
+| `AlertSources_list` | `GET /v1/alert-sources` | `pager:source:read` | Works |
+| `AlertSources_create` | `POST /v1/alert-sources` | `pager:source:write` | Works |
+| `AlertSources_get` | `GET /v1/alert-sources/{id}` | `pager:source:read` | Works |
+| `AlertSources_update` | `PATCH /v1/alert-sources/{id}` | `pager:source:write` | Works |
+| `AlertSources_delete` | `DELETE /v1/alert-sources/{id}` | `pager:source:write` | Works |
+| `AlertSources_rotateToken` | `POST /v1/alert-sources/{id}/rotate-token` | `pager:source:write` | Works |
+| `GrafanaIntake_receive` | `POST /v1/intake/grafana` | None. The intake token of an alert source. | Works |
 
-The 501 operations come with techorionai/constellation-pager#2. The service checks the token and the scope of the alert source operations before it gives 501. The Grafana intake has no check. It gives 501 before the service reads the body.
+No operation returns 501.
 
 ## Roles
 
@@ -60,9 +65,65 @@ A field that breaks a limit gives 422 `validation_failed` with the field in `err
 
 ### Rate limit
 
-Only `Alerts_create` has a rate limit. A request over the limit of its app gets 429 `rate_limited` with `Retry-After`. The other operations declare 429 for a later limit. See [Configuration](configuration.md).
+`Alerts_create` and the Grafana intake have a rate limit. A request over the limit of its app gets 429 `rate_limited` with `Retry-After`. The other operations declare 429 for a later limit. See [Configuration](configuration.md).
 
 The counter is in Valkey. If Valkey fails, the service does not stop the intake. It writes a warning, counts the failed check in a metric, and uses a counter in memory for each app with the same limit. Each instance of the service has its own memory counter, so the total limit of an app is the limit multiplied by the number of instances until Valkey is back.
+
+## Alert sources
+
+An alert source is one sender of alerts to the Grafana intake, for example one Grafana. Each source has an intake token. An admin manages the sources.
+
+| Field | Rule |
+| ----- | ---- |
+| `name` | `^[a-z][a-z0-9-]{0,62}$`. It is unique. |
+| `kind` | Only `grafana`. |
+| `description` | 0 to 1024 characters. No control character. An empty text removes the description. |
+| `defaultSeverity` | `critical`, `warning`, or `info`. The default is `critical`. |
+
+| Request | Result |
+| ------- | ------ |
+| Create with a valid body | 201 with the source and the token. |
+| Create or update to a name that exists | 409 `alert_source_name_taken`. |
+| Update with no field | 400 `empty_update`. |
+| A field that is not valid | 422 `validation_failed` with the field in `errors`. |
+| A source that does not exist | 404 `alert_source_not_found`. |
+| Delete | 204. The alerts of the source stay. The token stops to be valid. No resolve from Grafana can get to the open alerts of the deleted source. Before the delete, resolve the open alerts of the source. |
+| Create or rotate with a token that another source has | 409 `alert_source_token_in_use`. |
+| Rotate with `gracePeriodSeconds` from 0 to 86400 | 200 with the source and the new token. |
+| Rotate with a grace period that is not valid | 422 `validation_failed`. |
+
+The list gives the sources in the order `createdAt` descending, then `id` descending. The page rules of the alert list apply.
+
+### Tokens
+
+A token is `pgi_` and the base64url form of 32 random bytes with no padding. It has 47 characters. The service stores only the SHA-256 hash of the token and the last 4 characters (`tokenHint`). The create response and the rotate response show the token one time. No other response, audit entry, log record, span, or metric has the token or its hash.
+
+A rotation makes a new token. The old token stays valid as the previous token for the grace period. The default is 86400 seconds (24 hours). With 0 seconds, the old token stops at once. Use 0 if the old token leaked. `previousTokenExpiresAt` of the source gives the end of the grace period. A second rotation replaces the previous token.
+
+The alert source operations have no rate limit in this release.
+
+## Grafana intake
+
+`POST /v1/intake/grafana` has no platform token. The caller sends the intake token in the header `Authorization: Bearer <token>`. See [Grafana](grafana.md) for the contact point and the mapping.
+
+The service does these checks in this order. A step runs only if the earlier steps pass.
+
+| Step | Check | Refusal |
+| ---- | ----- | ------- |
+| 1 | The body size, a maximum of 1 MiB | 413 `content_too_large` |
+| 2 | The rate limit for each client IP address | 429 `rate_limited` |
+| 3 | The token | 401 `invalid_intake_token` with `WWW-Authenticate: Bearer` |
+| 4 | The rate limit for each alert source | 429 `rate_limited` |
+| 5 | The media type `application/json` | 415 `unsupported_media_type` |
+| 6 | The decode of the body | 400 `invalid_alert_payload` |
+| 7 | `version` is `"1"` | 422 `unsupported_payload_version` |
+| 8 | A maximum of 100 alerts | 422 `too_many_alerts` |
+
+The service decodes the body only after the token check. A request with a bad token has no known actor, so a refusal at steps 1 to 3 writes no audit entry. It writes a security log record and a metric with the reason. The reason of a 401 is `unknown`, `expired`, or `wrong_kind`. The response does not tell them apart. A refusal at steps 4 to 8 writes a log record with the ID of the source and the reason, and the same metric. It writes no audit entry.
+
+An accepted request gives 204. All alerts of one request are one transaction. A repeat of the same request is safe: the grouping counts a trigger on the open alert and ignores a resolve of an alert that is resolved. An alert with a status that is not `firing` and not `resolved` gives 400 `invalid_alert_payload`, and the request changes nothing.
+
+The limits `PAGER_INTAKE__IP_RATE_LIMIT_PER_MINUTE` and `PAGER_INTAKE__SOURCE_RATE_LIMIT_PER_MINUTE` use the Valkey counter. A 429 has `Retry-After` with the seconds to the end of the window. The body has no limit key and no limit value. If Valkey fails, the service uses a counter in memory for each key with the same limit.
 
 ## Acknowledge and resolve
 
@@ -90,15 +151,23 @@ The page size is from 1 to 200. The default is 50. A page token is opaque. It is
 | Status | Code | Cause |
 | ------ | ---- | ----- |
 | 400 | `invalid_request` | The body cannot be read. |
+| 400 | `empty_update` | An update of an alert source with no field. |
+| 400 | `invalid_alert_payload` | The Grafana body is not valid JSON, or an alert has a status that is not valid. |
 | 400 | `invalid_parameter` | A query value is not valid. |
 | 400 | `invalid_page_token` | The page token is not valid. |
 | 401 | | No valid token. |
 | 403 | | The token lacks the scope. |
+| 401 | `invalid_intake_token` | The intake token is not valid. |
 | 404 | `alert_not_found` | The alert does not exist. |
+| 404 | `alert_source_not_found` | The alert source does not exist. |
 | 409 | `alert_resolved` | An acknowledge of a resolved alert. |
+| 409 | `alert_source_name_taken` | The name of the alert source exists. |
+| 409 | `alert_source_token_in_use` | Another alert source has the token. |
 | 413 | `content_too_large` | The body is too large. |
 | 422 | `validation_failed` | A field is not valid. |
 | 422 | `app_claim_required` | The token has no valid `app` claim. |
-| 429 | `rate_limited` | The app is over its limit. |
-| 501 | `not_implemented` | The operation comes in a later issue. |
+| 415 | `unsupported_media_type` | The Grafana body is not `application/json`. |
+| 422 | `unsupported_payload_version` | The Grafana payload version is not `"1"`. |
+| 422 | `too_many_alerts` | The Grafana request has more than 100 alerts. |
+| 429 | `rate_limited` | The app, the client IP address, or the alert source is over its limit. |
 | 503 | `unavailable` | The database is not available. `Retry-After` is 5. |

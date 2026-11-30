@@ -4,6 +4,9 @@
 //
 //	pager               Start the server.
 //	pager healthcheck   Exit 0 if /readyz of the admin port is 200.
+//	pager alert-sources import --name <name> --kind grafana [--token-file <path>]
+//	                    Create an alert source, or change its token, from a token
+//	                    in a file or on standard input.
 package main
 
 import (
@@ -38,6 +41,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "healthcheck":
 		return runHealthcheck(stdout, stderr)
+	case "alert-sources":
+		return runAlertSources(args[1:], os.Stdin, stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "unknown command %q\n", args[0])
 		return 2

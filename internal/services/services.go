@@ -50,7 +50,9 @@ import (
 	"github.com/techorionai/constellation-pager/internal/app/queries"
 	apperrors "github.com/techorionai/constellation-pager/internal/common/errors"
 	"github.com/techorionai/constellation-pager/internal/config"
+	"github.com/techorionai/constellation-pager/internal/domain"
 	httpapi "github.com/techorionai/constellation-pager/internal/handlers/http"
+	eventsworker "github.com/techorionai/constellation-pager/internal/handlers/worker/events"
 	"github.com/techorionai/constellation-pager/migrations"
 )
 
@@ -62,6 +64,9 @@ type options struct {
 	log        *slog.Logger
 	clock      func() time.Time
 	testRoutes map[string]http.Handler
+	consumer   func(*streams.ConsumerOptions)
+	group      string
+	startID    string
 }
 
 // Option changes the composition. The options are for tests. Production code
@@ -73,6 +78,20 @@ func WithLogger(l *slog.Logger) Option { return func(o *options) { o.log = l } }
 
 // WithClock sets the clock of the commands.
 func WithClock(now func() time.Time) Option { return func(o *options) { o.clock = now } }
+
+// WithConsumerOptions changes the options of the event consumer. The option is
+// for tests, for example a short claim time. Production code uses the defaults.
+func WithConsumerOptions(f func(*streams.ConsumerOptions)) Option {
+	return func(o *options) { o.consumer = f }
+}
+
+// WithEventConsumerGroup sets the consumer group and the start ID of the event
+// consumer. The option is for tests. The group must be pager or pager.<name>. The
+// start ID is "0" or "$". Production code uses the group pager and the start ID
+// "0".
+func WithEventConsumerGroup(group, startID string) Option {
+	return func(o *options) { o.group, o.startID = group, startID }
+}
 
 // WithTestRoute adds a route for tests. The route runs inside the cache headers
 // and the panic recovery of the public server. Production code does not use it.
@@ -142,6 +161,11 @@ func (c funcChecker) Check(context.Context) error { return c.fn() }
 // errorLevel logs an error that the caller caused at the info level.
 func errorLevel(err error) slog.Level {
 	if _, ok := apperrors.AsValidationError(err); ok {
+		return slog.LevelInfo
+	}
+	// A refused intake token is a caller error. The intake handler writes the
+	// security record of it.
+	if _, ok := queries.AsIntakeTokenError(err); ok {
 		return slog.LevelInfo
 	}
 	if pe, ok := apperrors.AsProblem(err); ok && pe.Status < http.StatusInternalServerError {
@@ -267,6 +291,13 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	if err != nil {
 		return nil, fmt.Errorf("make the audit writer: %w", err)
 	}
+	// The intake of Grafana and the consumer of events have no principal. Their
+	// audit entries have the actor system (plan 002 D6, D10). The actor of the
+	// events is still the service.
+	systemAudit, err := audit.New(auditpg.NewInserter(), audit.Config{App: appName, ClientID: SystemActor})
+	if err != nil {
+		return nil, fmt.Errorf("make the system audit writer: %w", err)
+	}
 	tx := txpg.NewTransactor(a.db.Pool)
 	eventsRelay, auditRelay, err := a.newRelays()
 	if err != nil {
@@ -277,6 +308,8 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		return nil, fmt.Errorf("make the event writer: %w", err)
 	}
 	alertStore := postgres.NewAlerts(a.db.Pool)
+	sourceStore := postgres.NewSources(a.db.Pool)
+	eventStore := postgres.NewEvents(a.db.Pool)
 	limiter, err := vkadapter.New(a.kv.Raw, a.kv.Keys.Key)
 	if err != nil {
 		return nil, err
@@ -333,6 +366,37 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	if err != nil {
 		return nil, err
 	}
+	sourceDeps := commands.SourceDeps{Base: deps.Base, Store: sourceStore}
+	createSource, err := commands.NewCreateSource(sourceDeps)
+	if err != nil {
+		return nil, err
+	}
+	updateSource, err := commands.NewUpdateSource(sourceDeps)
+	if err != nil {
+		return nil, err
+	}
+	deleteSource, err := commands.NewDeleteSource(sourceDeps)
+	if err != nil {
+		return nil, err
+	}
+	rotateSource, err := commands.NewRotateSourceToken(sourceDeps)
+	if err != nil {
+		return nil, err
+	}
+	systemDeps := deps
+	systemDeps.Audit = systemAudit
+	grafanaIntake, err := commands.NewGrafanaIntake(systemDeps)
+	if err != nil {
+		return nil, err
+	}
+	eventCmd, err := commands.NewEvent(commands.EventDeps{AlertDeps: systemDeps, Events: eventStore})
+	if err != nil {
+		return nil, err
+	}
+	intakeLimits, err := commands.NewIntakeLimits(limiter, cfg.Intake.IPRateLimitPerMinute, cfg.Intake.SourceRateLimitPerMinute, o.clock, log)
+	if err != nil {
+		return nil, err
+	}
 	a.verify.Start(context.WithoutCancel(ctx))
 	observe := []decorators.Option{decorators.WithLogger(log), decorators.WithErrorLevel(errorLevel)}
 	verifier := auth.ByFormat(a.verify, apiVerifier)
@@ -343,6 +407,18 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		GetAlert:         decorators.ApplyTracing(decorators.ApplyLogging(queries.NewGetAlert(alertStore), "GetAlert", observe...), "GetAlert"),
 		ListAlerts:       decorators.ApplyTracing(decorators.ApplyLogging(queries.NewListAlerts(alertStore), "ListAlerts", observe...), "ListAlerts"),
 		ListActivities:   decorators.ApplyTracing(decorators.ApplyLogging(queries.NewListActivities(alertStore), "ListActivities", observe...), "ListActivities"),
+
+		CreateSource:      decorators.ApplyTracing(decorators.ApplyLogging(createSource, "CreateSource", observe...), "CreateSource"),
+		UpdateSource:      decorators.ApplyTracing(decorators.ApplyLogging(updateSource, "UpdateSource", observe...), "UpdateSource"),
+		DeleteSource:      decorators.ApplyTracing(decorators.ApplyLogging(deleteSource, "DeleteSource", observe...), "DeleteSource"),
+		RotateSourceToken: decorators.ApplyTracing(decorators.ApplyLogging(rotateSource, "RotateSourceToken", observe...), "RotateSourceToken"),
+		GetSource:         decorators.ApplyTracing(decorators.ApplyLogging(queries.NewGetSource(sourceStore), "GetSource", observe...), "GetSource"),
+		ListSources:       decorators.ApplyTracing(decorators.ApplyLogging(queries.NewListSources(sourceStore), "ListSources", observe...), "ListSources"),
+
+		IntakeLimits: intakeLimits,
+		VerifyIntakeToken: decorators.ApplyTracing(
+			decorators.ApplyLogging(queries.NewVerifyIntakeToken(sourceStore, o.clock), "VerifyIntakeToken", observe...), "VerifyIntakeToken"),
+		GrafanaIntake: decorators.ApplyTracing(decorators.ApplyLogging(grafanaIntake, "GrafanaIntake", observe...), "GrafanaIntake"),
 
 		Verifier:   verifier,
 		Scopes:     scopes,
@@ -372,6 +448,9 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
+	}
+	if err := a.startEventConsumer(eventCmd, observe, o); err != nil {
+		return nil, err
 	}
 	a.serve(a.pub, a.pubL, "public")
 	a.state.MarkStarted()
@@ -522,6 +601,18 @@ func (a *App) startBackground(ctx context.Context, eventsRelay, auditRelay *outb
 	if err != nil {
 		return fmt.Errorf("make the alert purger: %w", err)
 	}
+	// The rows of the processed events and of the endpoint states have no
+	// connection to an alert. One job deletes both tables.
+	processedPurger, err := retentionpg.NewTablePurger(a.db.Pool,
+		retentionpg.TableSpec{Table: "processed_events", TimeColumn: "processed_at", KeyColumn: "event_id"})
+	if err != nil {
+		return fmt.Errorf("make the processed events purger: %w", err)
+	}
+	statePurger, err := retentionpg.NewTablePurger(a.db.Pool,
+		retentionpg.TableSpec{Table: "webhook_endpoint_states", TimeColumn: "updated_at", KeyColumn: "endpoint_id"})
+	if err != nil {
+		return fmt.Errorf("make the endpoint state purger: %w", err)
+	}
 	locker, err := retentionpg.NewLocker(a.db.Pool)
 	if err != nil {
 		return fmt.Errorf("make the retention locker: %w", err)
@@ -539,6 +630,10 @@ func (a *App) startBackground(ctx context.Context, eventsRelay, auditRelay *outb
 			Purger: streamsvk.NewTrimPurger(a.kv.Raw, appName, streamsvk.WithFamily(streams.Audit)),
 		},
 		{Name: "alerts", Config: r.Alerts, DefaultPeriod: config.DefaultAlertRetentionPeriod, Purger: alertPurger},
+		{
+			Name: "processed_events", Config: r.ProcessedEvents, DefaultPeriod: config.DefaultProcessedEventsRetentionPeriod,
+			Purger: purgerSet{processedPurger, statePurger},
+		},
 	}
 	runner, err := retention.NewRunner(locker, jobs, retention.RunnerOptions{})
 	if err != nil {
@@ -571,4 +666,87 @@ func (a *App) startBackground(ctx context.Context, eventsRelay, auditRelay *outb
 		_ = runner.Run(bgCtx)
 	}()
 	return nil
+}
+
+// SystemActor is the client ID of the audit writer for the changes that have no
+// principal: the Grafana intake and the event consumer.
+const SystemActor = "system"
+
+// OperatorActor is the client ID of the audit writer of the CLI commands.
+const OperatorActor = "operator"
+
+// purgerSet runs more than one purger as one retention job. Each purger deletes
+// up to the batch size.
+type purgerSet []retention.Purger
+
+// Purge runs each purger and adds the counts. An error of one purger does not
+// stop the other purgers. The result has the joined errors.
+func (p purgerSet) Purge(ctx context.Context, params retention.PurgeParams) (int, error) {
+	total := 0
+	var errs []error
+	for _, one := range p {
+		n, err := one.Purge(ctx, params)
+		total += n
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return total, errors.Join(errs...)
+}
+
+// startEventConsumer starts the consumer of the stream of the events service. A
+// consumer group of the pager reads the retained events from the start of the
+// stream at the first start (plan 002 D8). The consumer never drops a message,
+// so an event stays pending while PostgreSQL is not available.
+func (a *App) startEventConsumer(cmd *commands.EventHandler, observe []decorators.Option, o options) error {
+	name, startID := appName, "0"
+	if o.group != "" {
+		name, startID = o.group, o.startID
+	}
+	group, err := streamsvk.NewGroup(a.kv.Raw, streamsvk.GroupConfig{App: appName, Stream: "events", Group: name, StartID: startID})
+	if err != nil {
+		return fmt.Errorf("make the event consumer group: %w", err)
+	}
+	handler := eventsworker.Handler(decorators.ApplyTracing(decorators.ApplyLogging(cmd, "ConsumeEvent", observe...), "ConsumeEvent"), a.log)
+	opts := streams.ConsumerOptions{NeverDrop: true, Logger: a.log}
+	if o.consumer != nil {
+		o.consumer(&opts)
+	}
+	consumer, err := streams.NewConsumer(group, handler, opts)
+	if err != nil {
+		return fmt.Errorf("make the event consumer: %w", err)
+	}
+	a.backgroundWG.Add(1)
+	go func() {
+		defer a.backgroundWG.Done()
+		_ = consumer.Run(a.backgroundCtx)
+	}()
+	return nil
+}
+
+// ImportAlertSource creates an alert source, or changes its token, from a token
+// that the operator gives. It connects to PostgreSQL only, runs the migrations,
+// and writes one audit entry with the actor operator when it changes data. The
+// relay of a running service sends the entry. The result is created, rotated, or
+// unchanged.
+func ImportAlertSource(ctx context.Context, cfg config.Config, name string, kind domain.SourceKind, token string) (string, error) {
+	db, err := clientpg.New(ctx, cfg.Database)
+	if err != nil {
+		return "", fmt.Errorf("connect to PostgreSQL: %w", err)
+	}
+	defer db.Close()
+	if err := RunMigrations(ctx, db); err != nil {
+		return "", err
+	}
+	writer, err := audit.New(auditpg.NewInserter(), audit.Config{App: appName, ClientID: OperatorActor})
+	if err != nil {
+		return "", fmt.Errorf("make the operator audit writer: %w", err)
+	}
+	h, err := commands.NewImport(commands.ImportDeps{
+		Tx: txpg.NewTransactor(db.Pool), Audit: writer, Store: postgres.NewSources(db.Pool),
+	})
+	if err != nil {
+		return "", err
+	}
+	return h.Execute(ctx, commands.ImportSource{Name: name, Kind: kind, Token: token})
 }

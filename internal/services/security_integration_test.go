@@ -77,7 +77,7 @@ func TestI10_Authorization(t *testing.T) {
 }
 
 // I11: each response has the no-store headers: the answers 200, 201, 400, 401,
-// 403, 404, 409, 413, 422, 429, and 501, the 404 and 405 of the router, and the 500
+// 403, 404, 409, 413, 422, and 429, the 404 and 405 of the router, and the 500
 // of a panic. A stopped database gives 503 with the headers.
 func TestI11_NoStoreHeaders(t *testing.T) {
 	db := env.NewDB(t)
@@ -112,8 +112,8 @@ func TestI11_NoStoreHeaders(t *testing.T) {
 		{"409", http.MethodPost, alertsPath + "/" + created.AlertID + "/acknowledge", responder, nil, 409},
 		{"413", http.MethodPost, alertsPath, rep, jsonBody(t, large), 413},
 		{"422", http.MethodPost, alertsPath, rep, jsonBody(t, bad), 422},
-		{"501", http.MethodGet, "/v1/alert-sources", viewer, nil, 501},
-		{"501 grafana", http.MethodPost, "/v1/intake/grafana", "", []byte("{}"), 501},
+		{"200 sources", http.MethodGet, "/v1/alert-sources", viewer, nil, 200},
+		{"401 grafana", http.MethodPost, "/v1/intake/grafana", "", []byte("{}"), 401},
 		{"router 404", http.MethodGet, "/nothing", "", nil, 404},
 		{"router 405", http.MethodDelete, alertsPath, viewer, nil, 405},
 		{"500 panic", http.MethodGet, testserver.PanicPath, "", nil, 500},

@@ -3,9 +3,11 @@
 package services_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,7 +16,9 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
+	"go.opentelemetry.io/otel/sdk/metric/metricdata"
 
 	"github.com/techorionai/constellation-pager/resources/test/testserver"
 )
@@ -26,8 +30,11 @@ var env *testserver.Env
 // it before the first service starts.
 var spans *testserver.SpanCapture
 
+// metricReader reads the metrics of all services of the tests.
+var metricReader = sdkmetric.NewManualReader()
+
 func TestMain(m *testing.M) {
-	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewManualReader())))
+	otel.SetMeterProvider(sdkmetric.NewMeterProvider(sdkmetric.WithReader(metricReader)))
 	spans = testserver.InstallSpanCapture()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	e, err := testserver.NewEnv(ctx)
@@ -119,6 +126,17 @@ type alertJSON struct {
 		App      string `json:"app"`
 		SourceID string `json:"sourceId"`
 	} `json:"origin"`
+	Details *string           `json:"details"`
+	Labels  map[string]string `json:"labels"`
+	Links   []struct {
+		Kind string `json:"kind"`
+		URL  string `json:"url"`
+	} `json:"links"`
+	Resource *struct {
+		App  string `json:"app"`
+		Type string `json:"type"`
+		ID   string `json:"id"`
+	} `json:"resource"`
 	AcknowledgedBy *principalJSON `json:"acknowledgedBy"`
 	ResolvedBy     *struct {
 		Kind          string `json:"kind"`
@@ -292,6 +310,150 @@ func resetRateLimit(t *testing.T, apps ...string) {
 	for _, app := range apps {
 		if err := c.Do(context.Background(), c.B().Del().Key("pager:rl:intake:"+app).Build()).Error(); err != nil {
 			t.Fatalf("delete the counter of %s: %v", app, err)
+		}
+	}
+}
+
+// metricSum returns the sum of the counter with the name and the attributes. The
+// attributes of a data point must include all attributes in want. The metrics
+// are for the whole process, so a test compares the value before and after.
+func metricSum(t *testing.T, name string, want map[string]string) int64 {
+	t.Helper()
+	var rm metricdata.ResourceMetrics
+	if err := metricReader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("collect the metrics: %v", err)
+	}
+	var total int64
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if m.Name != name {
+				continue
+			}
+			sum, ok := m.Data.(metricdata.Sum[int64])
+			if !ok {
+				t.Fatalf("the metric %s is not an integer sum", name)
+			}
+		points:
+			for _, dp := range sum.DataPoints {
+				for k, v := range want {
+					if got, ok := dp.Attributes.Value(attribute.Key(k)); !ok || got.AsString() != v {
+						continue points
+					}
+				}
+				total += dp.Value
+			}
+		}
+	}
+	return total
+}
+
+// grafanaPath is the path of the Grafana intake.
+const grafanaPath = "/v1/intake/grafana"
+
+// sourcesPath is the path of the alert sources.
+const sourcesPath = "/v1/alert-sources"
+
+// readGrafana reads a payload file of resources/test/grafana.
+func readGrafana(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile("../../resources/test/grafana/" + name) //nolint:gosec // The name is a constant of a test.
+	if err != nil {
+		t.Fatalf("read the Grafana payload %s: %v", name, err)
+	}
+	return b
+}
+
+// withFingerprint returns the payload with the fingerprint of its first alert
+// changed, so that a test makes its own alert.
+func withFingerprint(t *testing.T, payload []byte, fingerprint string) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(payload, &doc); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range doc["alerts"].([]any) {
+		a.(map[string]any)["fingerprint"] = fingerprint
+	}
+	return jsonBody(t, doc)
+}
+
+// sourceJSON is an alert source in an answer.
+type sourceJSON struct {
+	ID                     string `json:"id"`
+	Name                   string `json:"name"`
+	Kind                   string `json:"kind"`
+	Description            string `json:"description"`
+	DefaultSeverity        string `json:"defaultSeverity"`
+	TokenHint              string `json:"tokenHint"`
+	PreviousTokenExpiresAt string `json:"previousTokenExpiresAt"`
+}
+
+type sourceWithToken struct {
+	Source sourceJSON `json:"source"`
+	Token  string     `json:"token"`
+}
+
+// createSource creates an alert source with the admin token and returns it with
+// its token.
+func createSource(t *testing.T, srv *testserver.Server, name string) sourceWithToken {
+	t.Helper()
+	resp := srv.Do(t, http.MethodPost, sourcesPath, adminToken(t), jsonBody(t, map[string]any{"name": name, "kind": "grafana"}))
+	if resp.Status != http.StatusCreated {
+		t.Fatalf("create the source %s: status = %d, body = %s", name, resp.Status, resp.Body)
+	}
+	var out sourceWithToken
+	resp.JSON(t, &out)
+	return out
+}
+
+// grafana sends a Grafana request with the token. A token "" sends no header.
+func grafana(t *testing.T, srv *testserver.Server, token string, body []byte) testserver.Response {
+	t.Helper()
+	return grafanaWith(t, srv, token, "application/json", body)
+}
+
+func grafanaWith(t *testing.T, srv *testserver.Server, token, contentType string, body []byte) testserver.Response {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost, srv.PublicURL+grafanaPath, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("send the Grafana request: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return testserver.Response{Status: resp.StatusCode, Header: resp.Header, Body: data}
+}
+
+// alertsOf lists the alerts of the origin kind with the viewer token.
+func alertsOf(t *testing.T, srv *testserver.Server, kind string) []alertJSON {
+	t.Helper()
+	return listAlerts(t, srv, viewerToken(t), url.Values{"originKind": {kind}, "pageSize": {"200"}}).Items
+}
+
+// resetIntakeLimits deletes the counters of the Grafana intake limits, because
+// all tests share one Valkey container and one key prefix.
+func resetIntakeLimits(t *testing.T) {
+	t.Helper()
+	c := env.ValkeyAdmin(t)
+	keys, err := c.Do(context.Background(), c.B().Keys().Pattern("pager:rl:intake-*").Build()).AsStrSlice()
+	if err != nil {
+		t.Fatalf("list the intake counters: %v", err)
+	}
+	for _, k := range keys {
+		if err := c.Do(context.Background(), c.B().Del().Key(k).Build()).Error(); err != nil {
+			t.Fatalf("delete the counter %s: %v", k, err)
 		}
 	}
 }

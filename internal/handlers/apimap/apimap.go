@@ -92,3 +92,27 @@ func Activity(a domain.Activity) (gen.AlertActivity, error) {
 		Id: id, AlertId: alertID, Kind: gen.AlertActivityKind(a.Kind), At: a.At, Actor: principal(a.Actor), OccurrenceCount: &count,
 	}, nil
 }
+
+// Source maps an alert source to the type of the contract. It returns an error
+// if the ID is not a UUID.
+func Source(s domain.AlertSource) (gen.AlertSource, error) {
+	id, err := parseID("alert source", s.ID)
+	if err != nil {
+		return gen.AlertSource{}, err
+	}
+	return gen.AlertSource{
+		Id: id, Name: s.Name, Kind: gen.AlertSourceKind(s.Kind), Description: s.Description,
+		DefaultSeverity: gen.AlertSeverity(s.DefaultSeverity), TokenHint: s.TokenHint,
+		PreviousTokenExpiresAt: s.PreviousTokenExpiresAt, CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+	}, nil
+}
+
+// SourceWithToken maps an alert source and its token to the type of the
+// contract.
+func SourceWithToken(s domain.AlertSource, token string) (gen.AlertSourceWithToken, error) {
+	src, err := Source(s)
+	if err != nil {
+		return gen.AlertSourceWithToken{}, err
+	}
+	return gen.AlertSourceWithToken{Source: src, Token: token}, nil
+}

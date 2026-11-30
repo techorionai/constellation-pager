@@ -9,10 +9,13 @@ import (
 	valkeygo "github.com/valkey-io/valkey-go"
 )
 
-// Keys of the streams of the pager service.
+// Keys of the streams of the pager service, and the key of the stream of the
+// events service that the pager reads.
 const (
 	EventStream = "events.stream:pager"
 	AuditStream = "audit.stream:pager"
+	// InboundStream is the stream of the events service. The pager consumes it.
+	InboundStream = "events.stream:events"
 )
 
 // CloudEvent is a CloudEvent of a stream. The fields of the audit stream are
@@ -131,4 +134,29 @@ func (r *StreamReader) Settle(d time.Duration) []CloudEvent {
 	r.t.Helper()
 	time.Sleep(d)
 	return r.Events()
+}
+
+// PublishEvent writes a CloudEvent of the events service to the stream that the
+// pager consumes, in the form that the events service writes. It writes with the
+// Valkey admin user. It returns the CloudEvent ID. A zero at uses the current
+// time.
+func (e *Env) PublishEvent(t testing.TB, eventType, id string, at time.Time, data map[string]any) string {
+	t.Helper()
+	if at.IsZero() {
+		at = time.Now()
+	}
+	raw, err := json.Marshal(map[string]any{
+		"specversion": "1.0", "id": id, "source": "/events", "type": eventType, "subject": "webhook-endpoints/" + id,
+		"time": at.UTC().Format(time.RFC3339Nano), "datacontenttype": "application/json",
+		"actor": "events", "actortype": "service", "data": data,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := e.ValkeyAdmin(t)
+	err = c.Do(context.Background(), c.B().Xadd().Key(InboundStream).Id("*").FieldValue().FieldValue("event", string(raw)).Build()).Error()
+	if err != nil {
+		t.Fatalf("testserver: write the event: %v", err)
+	}
+	return id
 }

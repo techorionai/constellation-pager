@@ -28,12 +28,11 @@ const (
 	ActionAlertTrigger     = "pager:alert:trigger"
 	ActionAlertResolve     = "pager:alert:resolve"
 	ActionAlertAcknowledge = "pager:alert:acknowledge"
-	// The actions of the alert source routes. Techorionai/constellation-pager#2
-	// writes the entries.
-	ActionSourceCreate      = "pager:source:create"
-	ActionSourceUpdate      = "pager:source:update"
-	ActionSourceDelete      = "pager:source:delete"
-	ActionSourceRotateToken = "pager:source:rotate_token"
+	// The actions of the alert source routes and of the import command.
+	ActionSourceCreate      = "pager:alert_source:create"
+	ActionSourceUpdate      = "pager:alert_source:update"
+	ActionSourceDelete      = "pager:alert_source:delete"
+	ActionSourceRotateToken = "pager:alert_source:rotate_token" //nolint:gosec // An audit action, not a credential.
 )
 
 // Target types of the audit entries.
