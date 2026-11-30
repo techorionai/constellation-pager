@@ -1,0 +1,57 @@
+{
+  "app": "pager",
+  "permissions": [
+    {
+      "key": "pager:alert:create",
+      "description": "Send alerts from a service."
+    },
+    {
+      "key": "pager:alert:read",
+      "description": "List and read alerts and their activities."
+    },
+    {
+      "key": "pager:alert:manage",
+      "description": "Acknowledge and resolve alerts."
+    },
+    {
+      "key": "pager:source:read",
+      "description": "List and read alert sources."
+    },
+    {
+      "key": "pager:source:write",
+      "description": "Create, change, and delete alert sources, and rotate their tokens."
+    }
+  ],
+  "defaultRoles": [
+    {
+      "key": "reporter",
+      "name": "Reporter",
+      "description": "Role that can send alerts from a service.",
+      "permissions": ["pager:alert:create"]
+    },
+    {
+      "key": "responder",
+      "name": "Responder",
+      "description": "Role that can read, acknowledge, and resolve alerts.",
+      "permissions": ["pager:alert:read", "pager:alert:manage"]
+    },
+    {
+      "key": "viewer",
+      "name": "Viewer",
+      "description": "Role that can read alerts and alert sources.",
+      "permissions": ["pager:alert:read", "pager:source:read"]
+    },
+    {
+      "key": "admin",
+      "name": "Admin",
+      "description": "Role that has all pager permissions.",
+      "permissions": [
+        "pager:alert:create",
+        "pager:alert:read",
+        "pager:alert:manage",
+        "pager:source:read",
+        "pager:source:write"
+      ]
+    }
+  ]
+}
