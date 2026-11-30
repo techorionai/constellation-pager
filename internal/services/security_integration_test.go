@@ -36,7 +36,12 @@ func TestI10_Authorization(t *testing.T) {
 	if _, err := env.Source(t, "noroles-svc").Token(context.Background(), apiAudience, alertRead); err == nil {
 		t.Fatal("a client with no role got a token with the scope pager:alert:read")
 	}
-	other := env.Token(t, "reporter-svc", "identity")
+	// A token that has other scopes only does not read alerts.
+	narrow := env.Token(t, "viewer-svc", apiAudience, sourceRead)
+	if resp := srv.Do(t, http.MethodGet, alertsPath, narrow, nil); resp.Status != http.StatusForbidden {
+		t.Fatalf("narrow token list: status = %d", resp.Status)
+	}
+	other := env.Token(t, "pager", "identity", "identity:manifest:publish")
 	if resp := srv.Do(t, http.MethodGet, alertsPath, other, nil); resp.Status != http.StatusUnauthorized {
 		t.Fatalf("token for another audience: status = %d", resp.Status)
 	}
