@@ -25,7 +25,7 @@ func setRequired(t *testing.T) {
 	t.Setenv("PAGER_DATABASE__MAX_CONNS", "14")
 }
 
-// U5: a bad value gives an error that names the variable. The audience is the
+// U5 and U10 (plan 002): a bad value gives an error that names the variable. The audience is the
 // constant pager, with or without the audience variable.
 func TestU5_Config(t *testing.T) {
 	cases := []struct{ name, value string }{
@@ -34,6 +34,11 @@ func TestU5_Config(t *testing.T) {
 		{"PAGER_AUDIT__REFUSED_LIMIT_PER_MINUTE", "10001"},
 		{"PAGER_INTAKE__SERVICE_RATE_LIMIT_PER_MINUTE", "0"},
 		{"PAGER_INTAKE__SERVICE_RATE_LIMIT_PER_MINUTE", "100001"},
+		{"PAGER_INTAKE__IP_RATE_LIMIT_PER_MINUTE", "0"},
+		{"PAGER_INTAKE__IP_RATE_LIMIT_PER_MINUTE", "100001"},
+		{"PAGER_INTAKE__SOURCE_RATE_LIMIT_PER_MINUTE", "0"},
+		{"PAGER_RETENTION__PROCESSED_EVENTS__PERIOD", "-1h"},
+		{"PAGER_RETENTION__PROCESSED_EVENTS__INTERVAL", "10s"},
 		{"PAGER_AUTH__INTROSPECT__CACHE_TTL", "120s"},
 		{"PAGER_AUTH__INTROSPECT__CACHE_TTL", "500ms"},
 		{"PAGER_RETENTION__ALERTS__INTERVAL", "10s"},
@@ -58,6 +63,9 @@ func TestU5_Config(t *testing.T) {
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.Intake.IPRateLimitPerMinute != 600 || cfg.Intake.SourceRateLimitPerMinute != 600 {
+		t.Fatalf("defaults: IP limit = %d, source limit = %d", cfg.Intake.IPRateLimitPerMinute, cfg.Intake.SourceRateLimitPerMinute)
 	}
 	if cfg.Intake.ServiceRateLimitPerMinute != 600 || cfg.Audit.RefusedLimitPerMinute != 60 || cfg.Auth.Introspect.CacheTTL != 30*time.Second {
 		t.Fatalf("defaults: intake limit = %d, refused limit = %d, cache = %s",
