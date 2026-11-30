@@ -1,0 +1,132 @@
+version: "2"
+
+run:
+  # Lint the integration test files too.
+  build-tags:
+    - integration
+
+linters:
+  default: standard
+  enable:
+    - misspell
+    - depguard
+    - gosec
+    - errorlint
+    - bodyclose
+    - noctx
+  exclusions:
+    generated: lax
+  settings:
+    depguard:
+      rules:
+        # Layer rules (decision D3 of plan 001). Each layer has an allow list.
+        # The test in resources/test/lint shows that each rule can fail.
+        #
+        # The domain imports the standard library and the domain only.
+        domain:
+          list-mode: strict
+          files:
+            - "**/internal/domain/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/techorionai/constellation-pager/internal/domain
+        # A port imports the standard library, the domain, and the common
+        # packages.
+        ports:
+          list-mode: strict
+          files:
+            - "**/internal/ports/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/techorionai/constellation-pager/internal/domain
+            - github.com/techorionai/constellation-pager/internal/common
+            - github.com/techorionai/constellation-pager/internal/ports
+        # The application layer imports the ports, the domain, platform-go,
+        # OpenTelemetry, and the UUID library. It uses no driver and no server
+        # package. The allow list names the standard library packages that the
+        # layer needs, and not the whole standard library, so that an import of
+        # net/http fails.
+        app:
+          list-mode: strict
+          files:
+            - "**/internal/app/**"
+            - "!$test"
+          allow:
+            - bytes
+            - container/list
+            - context
+            - crypto/sha256
+            - crypto/subtle
+            - encoding/base64
+            - encoding/json
+            - errors
+            - fmt
+            - log/slog
+            - sort
+            - strings
+            - sync
+            - time
+            - github.com/techorionai/constellation-pager/internal/domain
+            - github.com/techorionai/constellation-pager/internal/common
+            - github.com/techorionai/constellation-pager/internal/ports
+            - github.com/techorionai/constellation-pager/internal/app
+            - github.com/techorionai/constellation-platform-go
+            - go.opentelemetry.io/otel
+            - github.com/google/uuid
+        # A handler is a primary adapter. It calls the application layer only.
+        handlers:
+          list-mode: strict
+          files:
+            - "**/internal/handlers/**"
+            - "!$test"
+          allow:
+            - $gostd
+            - github.com/techorionai/constellation-pager/internal/domain
+            - github.com/techorionai/constellation-pager/internal/common
+            - github.com/techorionai/constellation-pager/internal/ports
+            - github.com/techorionai/constellation-pager/internal/app
+            - github.com/techorionai/constellation-pager/internal/handlers
+            - github.com/techorionai/constellation-platform-go
+            - go.opentelemetry.io/otel
+            - github.com/google/uuid
+            - github.com/oapi-codegen/runtime
+            - gopkg.in/yaml.v3
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters
+              desc: A handler must not import an adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: A handler must not import the composition root.
+            - pkg: github.com/jackc/pgx
+              desc: A handler must not import a PostgreSQL driver.
+            - pkg: github.com/valkey-io/valkey-go
+              desc: A handler must not import a Valkey client.
+        # An adapter does not import the application layer, a handler, the
+        # composition root, or another adapter. Each adapter has its own rule.
+        adapter-postgres:
+          files:
+            - "**/internal/adapters/postgres/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
+              desc: An adapter must not import another adapter.
+        adapter-valkey:
+          files:
+            - "**/internal/adapters/valkey/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.

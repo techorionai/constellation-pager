@@ -1,0 +1,4414 @@
+openapi: 3.0.0
+info:
+  title: Constellation Pager
+  description: |-
+    The pager service API. Services and Grafana send alerts. A person on duty lists, acknowledges, and resolves alerts. An admin manages the alert sources.
+    The audience of the service is `pager`.
+    The permission manifest of the service is in `services/pager/manifest.json`.
+    The event types of the service are in `services/pager/events/event-types.json`.
+  version: 0.0.0
+tags: []
+paths:
+  /v1/alert-sources:
+    get:
+      operationId: AlertSources_list
+      description: |-
+        List the alert sources. The order is `createdAt` descending, then `id` descending.
+        The response has no token. The page token is opaque. A token of another operation gives 400 `invalid_page_token`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - $ref: '#/components/parameters/CursorPageParams.pageToken'
+        - $ref: '#/components/parameters/CursorPageParams.pageSize'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSourcePage'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:source:read
+    post:
+      operationId: AlertSources_create
+      description: |-
+        Create an alert source. The response has the token one time. The service stores only the SHA-256 hash of the token.
+        The token is `pgi_` and the base64url form of 32 random bytes with no padding.
+        The operation writes an audit entry with the action `pager:alert_source:create`, the ID of the alert source, and the result. The entry has no token. The token, its hash, and the `Authorization` header value are not in logs, spans, metrics, or error bodies.
+        Error code of `Conflict`: `alert_source_name_taken`. Error code of `UnprocessableContent`: `validation_failed`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters: []
+      responses:
+        '201':
+          description: A 201 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSourceWithToken'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '409':
+          description: The request conflicts with the state of the resource. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerConflict'
+        '422':
+          description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnprocessableContent'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertSourceCreate'
+      x-required-scopes:
+        - pager:source:write
+  /v1/alert-sources/{id}:
+    get:
+      operationId: AlertSources_get
+      description: |-
+        Get one alert source. The response has `tokenHint` and no token. Error code of `NotFound`: `alert_source_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert source.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSource'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:source:read
+    patch:
+      operationId: AlertSources_update
+      description: |-
+        Change an alert source. A field that is not in the body does not change. A body with no field gives 400 `empty_update`.
+        The operation writes an audit entry with the action `pager:alert_source:update`, the ID of the alert source, the names of the changed fields, and the result.
+        Error code of `NotFound`: `alert_source_not_found`. Error code of `Conflict`: `alert_source_name_taken`. Error code of `UnprocessableContent`: `validation_failed`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert source.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSource'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '409':
+          description: The request conflicts with the state of the resource. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerConflict'
+        '422':
+          description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnprocessableContent'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertSourceUpdate'
+      x-required-scopes:
+        - pager:source:write
+    delete:
+      operationId: AlertSources_delete
+      description: |-
+        Delete an alert source. The token of the source stops to be valid. The alerts of the source stay.
+        The operation writes an audit entry with the action `pager:alert_source:delete`, the ID of the alert source, and the result.
+        Error code of `NotFound`: `alert_source_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert source.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '204':
+          description: A 204 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:source:write
+  /v1/alert-sources/{id}/rotate-token:
+    post:
+      operationId: AlertSources_rotateToken
+      description: |-
+        Make a new token for an alert source. The response has the new token one time.
+        The body is optional. `gracePeriodSeconds` is the time that the previous token stays valid. It is 0 to 86400 seconds. The default is 86400 (24 hours). With 0, the previous token stops to be valid at once. Use 0 if the previous token leaked.
+        `previousTokenExpiresAt` of the source gives the end time. It is not present if the grace period is 0.
+        The operation writes an audit entry with the action `pager:alert_source:rotate_token`, the ID of the alert source, the value of `gracePeriodSeconds`, and the result. The entry has no token. The token, its hash, and the `Authorization` header value are not in logs, spans, metrics, or error bodies.
+        Error code of `UnprocessableContent`: `validation_failed`.
+        Error code of `NotFound`: `alert_source_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert source.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertSourceWithToken'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '422':
+          description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnprocessableContent'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertSourceRotate'
+      x-required-scopes:
+        - pager:source:write
+  /v1/alerts:
+    post:
+      operationId: Alerts_create
+      description: |-
+        Send a trigger or a resolve for one problem. This is the intake for services.
+        The key of an alert is the origin and the `dedupKey`. The origin of this operation has the kind `service` and the `app` claim of the caller.
+        The work is synchronous. The response is 201 for the outcome `created` and 200 for the other outcomes.
+        A `trigger` with no open alert (`triggered` or `acknowledged`) makes a new alert. The outcome is `created`.
+        A `trigger` with an open alert adds 1 to `occurrenceCount` and sets `lastTriggeredAt`. The outcome is `grouped`. A grouped trigger writes no event and no activity.
+        A `resolve` with an open alert resolves it. The outcome is `resolved`. A `resolve` with no open alert gives the outcome `ignored` and no `alertId`.
+        After an alert is `resolved`, a new trigger with the same key makes a new alert.
+        A repeated trigger gives `grouped` and a repeated resolve gives `ignored`. Thus a retry is safe, and the operation has no `Idempotency-Key` header.
+        Limits: `dedupKey` 1 to 255 characters. `summary` 1 to 500 characters. `details` 0 to 4096 characters. `labels` a maximum of 32 entries. The service checks the label keys and the count of entries and gives 422 `validation_failed`.
+        A `trigger` with no `severity` or no `summary` gives 422 `validation_failed`.
+        A caller with no `app` claim gives 422 `app_claim_required`.
+        The body has a maximum of 64 KiB. A larger body gives 413 `content_too_large`.
+        The operation writes an audit entry with the action `pager:alert:trigger` for a trigger and `pager:alert:resolve` for a resolve, the ID of the alert, and the result.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters: []
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertIntakeResult'
+        '201':
+          description: A 201 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertIntakeResult'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '413':
+          description: The request body is too large. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerContentTooLarge'
+        '422':
+          description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnprocessableContent'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertIntake'
+      x-required-scopes:
+        - pager:alert:create
+    get:
+      operationId: Alerts_list
+      description: |-
+        List the alerts. The order is `firstTriggeredAt` descending, then `id` descending.
+        `from` is inclusive and `to` is exclusive. Both apply to `firstTriggeredAt`.
+        The page token is opaque. A token of another operation or with other filters gives 400 `invalid_page_token`.
+        A filter value that is not valid gives 400 `invalid_parameter`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - $ref: '#/components/parameters/CursorPageParams.pageToken'
+        - $ref: '#/components/parameters/CursorPageParams.pageSize'
+        - $ref: '#/components/parameters/AlertFilters.status'
+        - $ref: '#/components/parameters/AlertFilters.severity'
+        - $ref: '#/components/parameters/AlertFilters.originKind'
+        - $ref: '#/components/parameters/AlertFilters.sourceId'
+        - $ref: '#/components/parameters/AlertFilters.app'
+        - $ref: '#/components/parameters/AlertFilters.from'
+        - $ref: '#/components/parameters/AlertFilters.to'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertPage'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:alert:read
+  /v1/alerts/{id}:
+    get:
+      operationId: Alerts_get
+      description: |-
+        Get one alert. Error code of `NotFound`: `alert_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:alert:read
+  /v1/alerts/{id}/acknowledge:
+    post:
+      operationId: Alerts_acknowledge
+      description: |-
+        Acknowledge an alert. The status changes from `triggered` to `acknowledged`.
+        An alert that is `acknowledged` gives 200 and no change. An alert that is `resolved` gives 409 `alert_resolved`.
+        The operation writes an audit entry with the action `pager:alert:acknowledge`, the ID of the alert, and the result.
+        Error code of `NotFound`: `alert_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '409':
+          description: The request conflicts with the state of the resource. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerConflict'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:alert:manage
+  /v1/alerts/{id}/activities:
+    get:
+      operationId: AlertActivities_list
+      description: |-
+        List the activities of an alert. The order is time ascending, then `id` ascending.
+        The kinds are `triggered`, `acknowledged`, and `resolved`. A client must accept a kind that it does not know, because a later release can add kinds.
+        The page token is opaque. A token of another operation or with other filters gives 400 `invalid_page_token`.
+        Error code of `NotFound`: `alert_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+        - $ref: '#/components/parameters/CursorPageParams.pageToken'
+        - $ref: '#/components/parameters/CursorPageParams.pageSize'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertActivityPage'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:alert:read
+  /v1/alerts/{id}/resolve:
+    post:
+      operationId: Alerts_resolve
+      description: |-
+        Resolve an alert. The status changes from `triggered` or `acknowledged` to `resolved`.
+        An alert that is `resolved` gives 200 and no change. `resolvedBy` tells if the origin or a principal resolved the alert.
+        A new trigger with the same key after the resolve makes a new alert.
+        The operation writes an audit entry with the action `pager:alert:resolve`, the ID of the alert, and the result.
+        Error code of `NotFound`: `alert_not_found`.
+        Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID of the alert.
+          schema:
+            $ref: '#/components/schemas/ResourceId'
+      responses:
+        '200':
+          description: A 200 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Alert'
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: The request has no valid credentials. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorized'
+        '403':
+          description: The principal does not have the permission. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerForbidden'
+        '404':
+          description: The resource does not exist. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerNotFound'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      x-required-scopes:
+        - pager:alert:manage
+  /v1/intake/grafana:
+    post:
+      operationId: GrafanaIntake_receive
+      description: |-
+        Receive the webhook of a Grafana contact point. The body is JSON (payload `version` `"1"`).
+        The operation has no platform token. The service reads `Authorization: Bearer <token>` from the HTTP request. The token is the intake token of an alert source. It selects the alert source.
+        The service does the checks in this order: (1) The body size, a maximum of 1 MiB, else 413 `content_too_large`. (2) The rate limit for each client IP address, else 429. (3) The token, else 401 `invalid_intake_token` with `WWW-Authenticate: Bearer`.
+        (4) The rate limit for each alert source, else 429. (5) The media type `application/json`, else 415. (6) The decode, else 400 `invalid_alert_payload`. (7) `version` is `"1"`, else 422 `unsupported_payload_version`. (8) A maximum of 100 alerts, else 422 `too_many_alerts`.
+        A step runs only if the earlier steps pass. The service decodes the body only after the token check.
+        The kind of the alert source must be `grafana`. A token of a source of another kind gives the same 401 `invalid_intake_token`.
+        The problem of 401 does not say if the token is unknown, expired, or for another kind. The service writes a security log entry and a metric with the reason for each 401. The reason is only a code: `unknown`, `expired`, or `wrong_kind`. It writes no audit entry. The token, its hash, and the `Authorization` header value are not in logs, spans, metrics, or error bodies.
+        An accepted request writes the audit entries `pager:alert:trigger` and `pager:alert:resolve` with the actor `system`. Each of these entries has the ID of the alert source and `token: current` or `token: previous`.
+        The service reads only `version`, and for each alert `status`, `labels`, `annotations`, `startsAt`, `endsAt`, `fingerprint`, `generatorURL`, `dashboardURL`, `panelURL`, and `silenceURL`. Other fields are ignored.
+        The response is 204. Each response, also an error response, has `Cache-Control: no-store` and `Pragma: no-cache`.
+        Error code of `ServiceUnavailable`: `unavailable`. It has `Retry-After` when the database is not available.
+      parameters: []
+      responses:
+        '204':
+          description: A 204 response with the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+        '400':
+          description: The request is not valid. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerBadRequest'
+        '401':
+          description: |-
+            The intake token is not valid. The code is `invalid_intake_token`.
+            The response has the header `WWW-Authenticate: Bearer` and the no-store headers.
+            The problem does not say if the token is unknown, expired, or for another kind of intake.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+            WWW-Authenticate:
+              required: true
+              description: Challenge. The value is `Bearer` (RFC 6750).
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnauthorizedIntake'
+        '413':
+          description: The request body is too large. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerContentTooLarge'
+        '415':
+          description: The media type of the request is not supported. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnsupportedMediaType'
+        '422':
+          description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerUnprocessableContent'
+        '429':
+          description: The client sent too many requests. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: true
+              description: Seconds to wait before the next request.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerTooManyRequests'
+        '500':
+          description: The service has an internal error. The response has the no-store headers.
+          headers:
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerInternalServerError'
+        '503':
+          description: The service is not available. The response has the no-store headers.
+          headers:
+            Retry-After:
+              required: false
+              description: Seconds to wait before the next request. Optional.
+              schema:
+                type: integer
+                format: int32
+                minimum: 0
+            Cache-Control:
+              required: true
+              description: Cache rule.
+              schema:
+                type: string
+                enum:
+                  - no-store
+            Pragma:
+              required: true
+              description: Cache rule for old HTTP/1.0 caches.
+              schema:
+                type: string
+                enum:
+                  - no-cache
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/PagerServiceUnavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrafanaWebhookPayload'
+      security:
+        - {}
+security:
+  - BearerAuth: []
+components:
+  parameters:
+    AlertFilters.app:
+      name: app
+      in: query
+      required: false
+      description: Show only alerts of this app. It applies to the origin app.
+      schema:
+        $ref: '#/components/schemas/AppKey'
+      explode: false
+    AlertFilters.from:
+      name: from
+      in: query
+      required: false
+      description: Start of the time range, inclusive.
+      schema:
+        type: string
+        format: date-time
+      explode: false
+    AlertFilters.originKind:
+      name: originKind
+      in: query
+      required: false
+      description: Show only alerts with this origin kind.
+      schema:
+        $ref: '#/components/schemas/OriginKind'
+      explode: false
+    AlertFilters.severity:
+      name: severity
+      in: query
+      required: false
+      description: Show only alerts with one of these severities.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/AlertSeverity'
+    AlertFilters.sourceId:
+      name: sourceId
+      in: query
+      required: false
+      description: Show only alerts of this alert source.
+      schema:
+        $ref: '#/components/schemas/ResourceId'
+      explode: false
+    AlertFilters.status:
+      name: status
+      in: query
+      required: false
+      description: Show only alerts with one of these statuses.
+      schema:
+        type: array
+        items:
+          $ref: '#/components/schemas/AlertStatus'
+    AlertFilters.to:
+      name: to
+      in: query
+      required: false
+      description: End of the time range, exclusive.
+      schema:
+        type: string
+        format: date-time
+      explode: false
+    CursorPageParams.pageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: Maximum number of items in the page.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+      explode: false
+    CursorPageParams.pageToken:
+      name: pageToken
+      in: query
+      required: false
+      description: Opaque token from `nextPageToken` of the previous page.
+      schema:
+        type: string
+        maxLength: 1024
+      explode: false
+  schemas:
+    Alert:
+      type: object
+      required:
+        - id
+        - origin
+        - dedupKey
+        - status
+        - severity
+        - summary
+        - labels
+        - links
+        - occurrenceCount
+        - firstTriggeredAt
+        - lastTriggeredAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the alert.
+        origin:
+          allOf:
+            - $ref: '#/components/schemas/AlertOrigin'
+          description: The origin of the alert.
+        dedupKey:
+          allOf:
+            - $ref: '#/components/schemas/DedupKey'
+          description: Key that groups the triggers.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/AlertStatus'
+          description: Status of the alert.
+        severity:
+          allOf:
+            - $ref: '#/components/schemas/AlertSeverity'
+          description: Severity of the alert.
+        summary:
+          allOf:
+            - $ref: '#/components/schemas/AlertSummary'
+          description: Summary of the problem.
+        details:
+          allOf:
+            - $ref: '#/components/schemas/AlertDetails'
+          description: Details of the problem.
+        labels:
+          allOf:
+            - $ref: '#/components/schemas/AlertLabels'
+          description: Labels of the alert.
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertLink'
+          maxItems: 8
+          description: Links that the alert source gave.
+        resource:
+          allOf:
+            - $ref: '#/components/schemas/AlertResource'
+          description: The resource that the alert is about.
+        occurrenceCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Number of triggers that the alert has.
+        firstTriggeredAt:
+          type: string
+          format: date-time
+          description: Time of the first trigger.
+        lastTriggeredAt:
+          type: string
+          format: date-time
+          description: Time of the last trigger.
+        acknowledgedAt:
+          type: string
+          format: date-time
+          description: Time when the alert was acknowledged.
+        acknowledgedBy:
+          allOf:
+            - $ref: '#/components/schemas/AlertPrincipal'
+          description: The principal that acknowledged the alert.
+        resolvedAt:
+          type: string
+          format: date-time
+          description: Time when the alert was resolved.
+        resolvedBy:
+          allOf:
+            - $ref: '#/components/schemas/AlertResolver'
+          description: Who resolved the alert.
+        createdAt:
+          type: string
+          format: date-time
+          description: Time when the alert was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Time when the alert was changed.
+      description: |-
+        One deduplicated problem. While the alert is `triggered` or `acknowledged`, a new trigger with the same origin and `dedupKey`
+        adds 1 to `occurrenceCount` and sets `lastTriggeredAt`. After the alert is `resolved`, a new trigger makes a new alert.
+    AlertActivity:
+      type: object
+      required:
+        - id
+        - alertId
+        - kind
+        - at
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the activity.
+        alertId:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the alert.
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/AlertActivityKind'
+          description: Kind of the activity.
+        at:
+          type: string
+          format: date-time
+          description: Time of the activity.
+        actor:
+          allOf:
+            - $ref: '#/components/schemas/AlertPrincipal'
+          description: The principal that did the activity. Not present for an activity of an origin.
+        occurrenceCount:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The `occurrenceCount` of the alert at the time of the activity.
+      description: |-
+        One entry in the history of an alert. A grouped trigger writes no activity.
+        `occurrenceCount` is the `occurrenceCount` of the alert at the time of the activity.
+        Example: a `resolved` activity of an alert with 5 grouped triggers has 5.
+    AlertActivityKind:
+      type: string
+      enum:
+        - triggered
+        - acknowledged
+        - resolved
+      description: Kind of an alert activity.
+    AlertActivityPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertActivity'
+          description: Items of the page.
+        nextPageToken:
+          type: string
+          description: Token for the next page. No value means that this is the last page.
+      description: One page of alert activities. The order is time ascending.
+    AlertDetails:
+      type: string
+      maxLength: 4096
+      description: Long text with details of the problem.
+    AlertIntake:
+      type: object
+      required:
+        - action
+        - dedupKey
+      properties:
+        action:
+          allOf:
+            - $ref: '#/components/schemas/AlertIntakeAction'
+          description: What the caller wants.
+        dedupKey:
+          allOf:
+            - $ref: '#/components/schemas/DedupKey'
+          description: Key that groups the triggers.
+        severity:
+          allOf:
+            - $ref: '#/components/schemas/AlertSeverity'
+          description: Severity. Needed for `trigger`.
+        summary:
+          allOf:
+            - $ref: '#/components/schemas/AlertSummary'
+          description: Summary. Needed for `trigger`.
+        details:
+          allOf:
+            - $ref: '#/components/schemas/AlertDetails'
+          description: Details.
+        labels:
+          allOf:
+            - $ref: '#/components/schemas/AlertLabels'
+          description: Labels.
+        resource:
+          allOf:
+            - $ref: '#/components/schemas/AlertResource'
+          description: The resource that the alert is about.
+      description: |-
+        The intake request of a service. The service identifies the caller with the `app` claim.
+        A `trigger` needs `severity` and `summary`. A `resolve` needs only `action` and `dedupKey`.
+        The service gives 422 `validation_failed` if a `trigger` has no `severity` or no `summary`.
+    AlertIntakeAction:
+      type: string
+      enum:
+        - trigger
+        - resolve
+      description: Action of an intake request.
+    AlertIntakeOutcome:
+      type: string
+      enum:
+        - created
+        - grouped
+        - resolved
+        - ignored
+      description: Result of an intake request.
+    AlertIntakeResult:
+      type: object
+      required:
+        - outcome
+      properties:
+        outcome:
+          allOf:
+            - $ref: '#/components/schemas/AlertIntakeOutcome'
+          description: What the service did.
+        alertId:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the alert.
+      description: |-
+        Result of an intake request. `created` is a new alert. `grouped` is a trigger that the service added to an open alert.
+        `resolved` is a resolve of an open alert. `ignored` is a resolve with no open alert. `alertId` is not present for `ignored`.
+    AlertLabels:
+      type: object
+      additionalProperties:
+        $ref: '#/components/schemas/LabelValue'
+      description: Labels of an alert. A map from a label key to a label value. The doc comment of `LabelValue` gives the limits.
+    AlertLink:
+      type: object
+      required:
+        - kind
+        - url
+      properties:
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/AlertLinkKind'
+          description: Kind of the link.
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          pattern: ^https?://
+          description: The URL. The scheme must be `http` or `https`. The service drops a link with a different scheme, for example `javascript:` or `data:`, and does not refuse the request.
+      description: A link that an alert source gave, for example a dashboard link of Grafana.
+    AlertLinkKind:
+      type: string
+      enum:
+        - generator
+        - dashboard
+        - panel
+        - silence
+      description: Kind of an alert link.
+    AlertOrigin:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/OriginKind'
+          description: Kind of the origin.
+        sourceId:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the alert source. Only for the kind `grafana`.
+        app:
+          allOf:
+            - $ref: '#/components/schemas/AppKey'
+          description: Key of the app. For the kind `service`, it is the `app` claim of the caller. For the kind `platform_event`, it is the app of the event.
+      description: The origin of an alert. The origin and the `dedupKey` are the key of the alert.
+    AlertPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Alert'
+          description: Items of the page.
+        nextPageToken:
+          type: string
+          description: Token for the next page. No value means that this is the last page.
+      description: One page of alerts.
+    AlertPrincipal:
+      type: object
+      required:
+        - principalId
+        - principalType
+      properties:
+        principalId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: ID of the principal.
+        principalType:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal.
+      description: A principal that did an action on an alert.
+    AlertResolver:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/ResolverKind'
+          description: '`origin` if the origin resolved the alert. `principal` if a person, an agent, or a service resolved it.'
+        principalId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: ID of the principal. Only for the kind `principal`.
+        principalType:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal. Only for the kind `principal`.
+      description: Who resolved an alert. The origin can resolve an alert, for example Grafana after the problem ends.
+    AlertResource:
+      type: object
+      required:
+        - app
+        - type
+        - id
+      properties:
+        app:
+          allOf:
+            - $ref: '#/components/schemas/AppKey'
+          description: Key of the app that owns the resource.
+        type:
+          allOf:
+            - $ref: '#/components/schemas/ResourceType'
+          description: Type of the resource.
+        id:
+          allOf:
+            - $ref: '#/components/schemas/ResourceRefId'
+          description: ID of the resource.
+      description: The resource that an alert is about. A reader builds a link with the link templates of that app.
+    AlertSeverity:
+      type: string
+      enum:
+        - critical
+        - warning
+        - info
+      description: Severity of an alert.
+    AlertSource:
+      type: object
+      required:
+        - id
+        - name
+        - kind
+        - defaultSeverity
+        - tokenHint
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          allOf:
+            - $ref: '#/components/schemas/ResourceId'
+          description: ID of the alert source.
+        name:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceName'
+          description: Name of the alert source.
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceKind'
+          description: Kind of the alert source.
+        description:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceDescription'
+          description: Description.
+        defaultSeverity:
+          allOf:
+            - $ref: '#/components/schemas/AlertSeverity'
+          description: Severity of an alert when the payload has no severity. The default is `critical`.
+          default: critical
+        tokenHint:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{4}$
+          description: The last 4 characters of the token.
+        createdAt:
+          type: string
+          format: date-time
+          description: Time when the alert source was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Time when the alert source was changed.
+        previousTokenExpiresAt:
+          type: string
+          format: date-time
+          description: Time when the previous token stops to be valid. Present after a token rotation with a grace period of more than 0 seconds.
+      description: A source that sends alerts to the intake of the pager, for example one Grafana.
+    AlertSourceCreate:
+      type: object
+      required:
+        - name
+        - kind
+      properties:
+        name:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceName'
+          description: Name of the alert source.
+        kind:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceKind'
+          description: Kind of the alert source.
+        description:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceDescription'
+          description: Description.
+        defaultSeverity:
+          allOf:
+            - $ref: '#/components/schemas/AlertSeverity'
+          description: Severity of an alert when the payload has no severity. The default is `critical`.
+      description: Request to create an alert source.
+    AlertSourceDescription:
+      type: string
+      maxLength: 1024
+      pattern: ^[^\x00-\x1F\x7F]*$
+      description: Description of an alert source. A maximum of 1024 characters. It has no control character.
+    AlertSourceKind:
+      type: string
+      enum:
+        - grafana
+      description: Kind of an alert source. Only `grafana` in this release.
+    AlertSourceName:
+      type: string
+      pattern: ^[a-z][a-z0-9-]{0,62}$
+      description: Name of an alert source. It is unique.
+    AlertSourcePage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertSource'
+          description: Items of the page.
+        nextPageToken:
+          type: string
+          description: Token for the next page. No value means that this is the last page.
+      description: One page of alert sources.
+    AlertSourceRotate:
+      type: object
+      properties:
+        gracePeriodSeconds:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 86400
+          description: Time in seconds that the previous token stays valid. Use 0 to stop the previous token at once.
+          default: 86400
+      description: Request to rotate the token of an alert source.
+    AlertSourceToken:
+      type: string
+      pattern: ^pgi_[A-Za-z0-9_-]{43}$
+      description: |-
+        Intake token of an alert source. It is `pgi_` and the base64url form of 32 random bytes with no padding.
+        The service stores only the SHA-256 hash of the token.
+    AlertSourceUpdate:
+      type: object
+      properties:
+        name:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceName'
+          description: Name of the alert source.
+        description:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceDescription'
+          description: Description.
+        defaultSeverity:
+          allOf:
+            - $ref: '#/components/schemas/AlertSeverity'
+          description: Severity of an alert when the payload has no severity.
+      description: Request to change an alert source. A field that is not in the body does not change.
+    AlertSourceWithToken:
+      type: object
+      required:
+        - source
+        - token
+      properties:
+        source:
+          allOf:
+            - $ref: '#/components/schemas/AlertSource'
+          description: The alert source.
+        token:
+          allOf:
+            - $ref: '#/components/schemas/AlertSourceToken'
+          description: The token. The service shows it one time.
+      description: An alert source with its token. The token is in the response of the create and the rotate operations only.
+    AlertStatus:
+      type: string
+      enum:
+        - triggered
+        - acknowledged
+        - resolved
+      description: Status of an alert.
+    AlertSummary:
+      type: string
+      minLength: 1
+      maxLength: 500
+      pattern: ^[^\x00-\x1F\x7F]+$
+      description: Short text that tells what the problem is. It has no control character.
+    AppKey:
+      type: string
+      maxLength: 32
+      pattern: ^[a-z][a-z0-9_]*$
+      description: Key of an application, for example `helpdesk` or `customer_portal`.
+    DedupKey:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: ^[A-Za-z0-9._:/-]+$
+      description: |-
+        Key that groups the triggers of one problem. A caller chooses it.
+        The key of an alert is the origin and the `dedupKey`.
+    EventAlertSeverity:
+      type: string
+      enum:
+        - critical
+        - warning
+        - info
+      description: Severity of an alert in an event.
+    EventOriginKind:
+      type: string
+      enum:
+        - grafana
+        - service
+        - platform_event
+      description: Kind of the origin of an alert in an event.
+    EventResolvedBy:
+      type: string
+      enum:
+        - origin
+        - principal
+      description: Who resolved an alert, in an event. The API model `ResolverKind` in `services/pager/models/alert.tsp` has the same values. Change them together.
+    EventResourceId:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      format: uuid
+      description: A UUID in lowercase text form. The pattern is RE2 syntax.
+    EventType:
+      type: string
+      maxLength: 128
+      pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$
+      description: Type of an event, for example `helpdesk.ticket.created`.
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          type: string
+          description: JSON Pointer to the incorrect value.
+        code:
+          type: string
+          description: Stable code that a machine can read.
+        message:
+          type: string
+          description: Message for a person.
+      description: One incorrect field of a request.
+    GrafanaAlert:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: 'Status of the alert: `firing` or `resolved`.'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Labels of the alert.
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+          description: Annotations of the alert.
+        startsAt:
+          type: string
+          description: Start time, as an RFC 3339 date and time.
+        endsAt:
+          type: string
+          description: End time, as an RFC 3339 date and time. Grafana sends `0001-01-01T00:00:00Z` for an alert that did not end.
+        values:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: Values of the query.
+        generatorURL:
+          type: string
+          description: URL of the alert rule in Grafana.
+        fingerprint:
+          type: string
+          description: Fingerprint of the alert.
+        silenceURL:
+          type: string
+          description: URL to silence the alert.
+        dashboardURL:
+          type: string
+          description: URL of the dashboard.
+        panelURL:
+          type: string
+          description: URL of the panel.
+        imageURL:
+          type: string
+          description: URL of the image.
+      additionalProperties: {}
+      description: |-
+        One alert of a Grafana webhook payload. The model is open, because Grafana can add fields.
+        The service reads only `status`, `labels`, `annotations`, `startsAt`, `endsAt`, `fingerprint`, `generatorURL`, `dashboardURL`, `panelURL`, and `silenceURL`.
+        The schema has no length limits on these fields, so a schema decoder does not refuse a batch because of one field.
+        The service maps each alert to the fields of `Alert` with these rules. It truncates or drops a value that is too long or not valid. It never refuses the batch because of one field.
+
+        - `dedupKey`: the `fingerprint`. If the `fingerprint` is empty, a SHA-256 hash of the sorted labels. The service truncates the value to 255 characters.
+        - `severity`: the label `severity` if it is a known severity. Else the `defaultSeverity` of the alert source.
+        - `summary`: the annotation `summary`, then the label `alertname`. The service removes control characters and truncates the value to 500 characters.
+        - `labels`: the service drops a label with a key that is not valid. It keeps a maximum of 32 entries and truncates each value to 512 characters.
+        - `links`: the service drops a link that is longer than 2048 characters or that has a scheme other than `http` or `https`.
+        - `status`: `firing` is a trigger. `resolved` is a resolve. The service ignores another value.
+    GrafanaWebhookPayload:
+      type: object
+      required:
+        - version
+        - alerts
+      properties:
+        version:
+          type: string
+          description: Version of the payload. The service accepts only `1`.
+        receiver:
+          type: string
+          description: Name of the contact point.
+        status:
+          type: string
+          description: 'Status of the group: `firing` or `resolved`.'
+        orgId:
+          type: integer
+          format: int64
+          description: ID of the organization.
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrafanaAlert'
+          description: The alerts of the group. A maximum of 100. The schema has no `maxItems`. The service checks the count at step 8 and gives 422 `too_many_alerts`.
+        groupLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Labels that group the alerts.
+        commonLabels:
+          type: object
+          additionalProperties:
+            type: string
+          description: Labels that all alerts have.
+        commonAnnotations:
+          type: object
+          additionalProperties:
+            type: string
+          description: Annotations that all alerts have.
+        externalURL:
+          type: string
+          description: External URL of Grafana.
+        groupKey:
+          type: string
+          description: Key of the group.
+        truncatedAlerts:
+          type: integer
+          format: int32
+          description: Number of alerts that Grafana did not send.
+        state:
+          type: string
+          description: State of the group.
+        title:
+          type: string
+          description: Title of the notification.
+        message:
+          type: string
+          description: Message of the notification.
+      additionalProperties: {}
+      description: |-
+        The webhook payload of a Grafana contact point (payload `version` `"1"`). The model is open, because Grafana can add fields.
+        The service reads only `version` and `alerts`. For each alert, it reads only the fields that `GrafanaAlert` lists.
+    LabelValue:
+      type: string
+      maxLength: 512
+      description: |-
+        Value of a label. A maximum of 512 characters.
+        A label key has 1 to 128 characters and the pattern `^[A-Za-z_][A-Za-z0-9_.-]*$`.
+        A set of labels has a maximum of 32 entries.
+        The OpenAPI 3.0 schema cannot limit a key or the number of entries, so the service checks them and gives 422 `validation_failed`.
+    OriginKind:
+      type: string
+      enum:
+        - grafana
+        - service
+        - platform_event
+      description: Kind of the origin of an alert.
+    PagerAlertAcknowledgedData:
+      type: object
+      required:
+        - alertId
+      properties:
+        alertId:
+          allOf:
+            - $ref: '#/components/schemas/EventResourceId'
+          description: ID of the alert.
+      description: Data of the event `pager.alert.acknowledged`. A principal acknowledged the alert.
+      additionalProperties: false
+    PagerAlertAcknowledgedEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - time
+        - datacontenttype
+        - data
+        - actor
+        - actortype
+      properties:
+        specversion:
+          type: string
+          enum:
+            - '1.0'
+          description: CloudEvents version.
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: ID of the event. Unique for each `source`.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 256
+          format: uri-reference
+          description: URI reference of the service that made the event, for example `/helpdesk`.
+        type:
+          allOf:
+            - $ref: '#/components/schemas/EventType'
+          description: Type of the event.
+        time:
+          type: string
+          format: date-time
+          description: Time when the event happened.
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^alerts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          description: ID of the resource, for example the ticket ID.
+        datacontenttype:
+          type: string
+          enum:
+            - application/json
+          description: Media type of `data`.
+        dataschema:
+          type: string
+          format: uri
+          description: URI of the schema of `data`.
+        data:
+          allOf:
+            - $ref: '#/components/schemas/PagerAlertAcknowledgedData'
+          description: Data of the event.
+        actor:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `sub` of the token: the ID of the principal.'
+        actortype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `actor`.
+        act:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `act` of the token: the agent that acts for the user.'
+        acttype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `act`. Set `act` and `acttype` together, or set neither.
+        traceparent:
+          type: string
+          pattern: ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+          description: W3C trace context (CloudEvents distributed tracing extension).
+      description: The event `pager.alert.acknowledged`. The `subject` is `alerts/<id>`.
+    PagerAlertResolvedData:
+      type: object
+      required:
+        - alertId
+        - resolvedBy
+      properties:
+        alertId:
+          allOf:
+            - $ref: '#/components/schemas/EventResourceId'
+          description: ID of the alert.
+        resolvedBy:
+          allOf:
+            - $ref: '#/components/schemas/EventResolvedBy'
+          description: Tells if the origin or a principal resolved the alert.
+      description: Data of the event `pager.alert.resolved`. The origin or a principal resolved the alert.
+      additionalProperties: false
+    PagerAlertResolvedEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - time
+        - datacontenttype
+        - data
+        - actor
+        - actortype
+      properties:
+        specversion:
+          type: string
+          enum:
+            - '1.0'
+          description: CloudEvents version.
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: ID of the event. Unique for each `source`.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 256
+          format: uri-reference
+          description: URI reference of the service that made the event, for example `/helpdesk`.
+        type:
+          allOf:
+            - $ref: '#/components/schemas/EventType'
+          description: Type of the event.
+        time:
+          type: string
+          format: date-time
+          description: Time when the event happened.
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^alerts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          description: ID of the resource, for example the ticket ID.
+        datacontenttype:
+          type: string
+          enum:
+            - application/json
+          description: Media type of `data`.
+        dataschema:
+          type: string
+          format: uri
+          description: URI of the schema of `data`.
+        data:
+          allOf:
+            - $ref: '#/components/schemas/PagerAlertResolvedData'
+          description: Data of the event.
+        actor:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `sub` of the token: the ID of the principal.'
+        actortype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `actor`.
+        act:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `act` of the token: the agent that acts for the user.'
+        acttype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `act`. Set `act` and `acttype` together, or set neither.
+        traceparent:
+          type: string
+          pattern: ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+          description: W3C trace context (CloudEvents distributed tracing extension).
+      description: The event `pager.alert.resolved`. The `subject` is `alerts/<id>`.
+    PagerAlertTriggeredData:
+      type: object
+      required:
+        - alertId
+        - originKind
+        - severity
+      properties:
+        alertId:
+          allOf:
+            - $ref: '#/components/schemas/EventResourceId'
+          description: ID of the alert.
+        originKind:
+          allOf:
+            - $ref: '#/components/schemas/EventOriginKind'
+          description: Kind of the origin of the alert.
+        severity:
+          allOf:
+            - $ref: '#/components/schemas/EventAlertSeverity'
+          description: Severity of the alert.
+      description: Data of the event `pager.alert.triggered`. The service made a new alert. It has no summary and no labels. A reader gets them with `Alerts_get`.
+      additionalProperties: false
+    PagerAlertTriggeredEvent:
+      type: object
+      required:
+        - specversion
+        - id
+        - source
+        - type
+        - time
+        - datacontenttype
+        - data
+        - actor
+        - actortype
+      properties:
+        specversion:
+          type: string
+          enum:
+            - '1.0'
+          description: CloudEvents version.
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: ID of the event. Unique for each `source`.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 256
+          format: uri-reference
+          description: URI reference of the service that made the event, for example `/helpdesk`.
+        type:
+          allOf:
+            - $ref: '#/components/schemas/EventType'
+          description: Type of the event.
+        time:
+          type: string
+          format: date-time
+          description: Time when the event happened.
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 256
+          pattern: ^alerts/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          description: ID of the resource, for example the ticket ID.
+        datacontenttype:
+          type: string
+          enum:
+            - application/json
+          description: Media type of `data`.
+        dataschema:
+          type: string
+          format: uri
+          description: URI of the schema of `data`.
+        data:
+          allOf:
+            - $ref: '#/components/schemas/PagerAlertTriggeredData'
+          description: Data of the event.
+        actor:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `sub` of the token: the ID of the principal.'
+        actortype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `actor`.
+        act:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The `act` of the token: the agent that acts for the user.'
+        acttype:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: Type of the principal in `act`. Set `act` and `acttype` together, or set neither.
+        traceparent:
+          type: string
+          pattern: ^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$
+          description: W3C trace context (CloudEvents distributed tracing extension).
+      description: The event `pager.alert.triggered`. The `subject` is `alerts/<id>`.
+    PagerBadRequest:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The request is not valid. The response has the no-store headers.
+    PagerConflict:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The request conflicts with the state of the resource. The response has the no-store headers.
+    PagerContentTooLarge:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The request body is too large. The response has the no-store headers.
+    PagerForbidden:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        missingScopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionKey'
+          description: Permissions that the principal lacks. An agent uses them to ask the user for approval.
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The principal does not have the permission. The response has the no-store headers.
+    PagerInternalServerError:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The service has an internal error. The response has the no-store headers.
+    PagerNotFound:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The resource does not exist. The response has the no-store headers.
+    PagerServiceUnavailable:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The service is not available. The response has the no-store headers.
+    PagerTooManyRequests:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The client sent too many requests. The response has the no-store headers.
+    PagerUnauthorized:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The request has no valid credentials. The response has the no-store headers.
+    PagerUnauthorizedIntake:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: |-
+        The intake token is not valid. The code is `invalid_intake_token`.
+        The response has the header `WWW-Authenticate: Bearer` and the no-store headers.
+        The problem does not say if the token is unknown, expired, or for another kind of intake.
+    PagerUnprocessableContent:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The request is well formed, but the service cannot process its content. The response has the no-store headers.
+    PagerUnsupportedMediaType:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - code
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI reference that identifies the problem type.
+          default: about:blank
+        title:
+          type: string
+          description: Short summary of the problem. It contains no internal data.
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code.
+        detail:
+          type: string
+          description: Explanation of this occurrence of the problem. It contains no internal data.
+        instance:
+          type: string
+          description: URI reference of this occurrence. It contains no personal data and no secret.
+        code:
+          type: string
+          maxLength: 64
+          description: Stable code that a machine can read, for example `ticket_not_found`.
+        requestId:
+          type: string
+          description: ID of the request. An operator uses it to find the error in the logs.
+        traceId:
+          type: string
+          description: ID of the trace. An operator uses it to find the error in the traces.
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+          description: Field errors. Only for validation errors.
+      description: The media type of the request is not supported. The response has the no-store headers.
+    PermissionKey:
+      type: string
+      maxLength: 128
+      pattern: ^(?:[a-z][a-z0-9_]*:[a-z][a-z0-9_]*:[a-z][a-z0-9_]*|identity:admin)$
+      description: |-
+        Key of a permission in the form `<app>:<resource>:<action>`, for example `helpdesk:ticket:write`.
+        The only exception is `identity:admin`, the permission of full administration of the identity service.
+    PrincipalType:
+      type: string
+      enum:
+        - user
+        - agent
+        - service
+        - workflow
+      description: Type of a principal.
+    ResolverKind:
+      type: string
+      enum:
+        - origin
+        - principal
+      description: Who resolved an alert. The event model `EventResolvedBy` in `services/pager/events/data.tsp` has the same values. Change them together.
+    ResourceId:
+      type: string
+      pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+      format: uuid
+      description: A UUID in lowercase text form. The pattern is RE2 syntax.
+    ResourceRefId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      pattern: ^[A-Za-z0-9._:-]+$
+      description: ID of the resource that an alert is about. It has 1 to 128 characters.
+    ResourceType:
+      type: string
+      maxLength: 64
+      pattern: ^[a-z][a-z0-9_]*$
+      description: Type of a resource, for example `ticket`.
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: Bearer

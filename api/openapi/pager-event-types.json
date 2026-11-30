@@ -1,0 +1,155 @@
+{
+  "app": "pager",
+  "eventTypes": [
+    {
+      "dataSchema": {
+        "$defs": {
+          "EventAlertSeverity": {
+            "anyOf": [
+              {
+                "const": "critical",
+                "type": "string"
+              },
+              {
+                "const": "warning",
+                "type": "string"
+              },
+              {
+                "const": "info",
+                "type": "string"
+              }
+            ],
+            "description": "Severity of an alert in an event."
+          },
+          "EventOriginKind": {
+            "anyOf": [
+              {
+                "const": "grafana",
+                "type": "string"
+              },
+              {
+                "const": "service",
+                "type": "string"
+              },
+              {
+                "const": "platform_event",
+                "type": "string"
+              }
+            ],
+            "description": "Kind of the origin of an alert in an event."
+          },
+          "EventResourceId": {
+            "description": "A UUID in lowercase text form. The pattern is RE2 syntax.",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Data of the event `pager.alert.triggered`. The service made a new alert. It has no summary and no labels. A reader gets them with `Alerts_get`.",
+        "properties": {
+          "alertId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the alert."
+          },
+          "originKind": {
+            "$ref": "#/$defs/EventOriginKind",
+            "description": "Kind of the origin of the alert."
+          },
+          "severity": {
+            "$ref": "#/$defs/EventAlertSeverity",
+            "description": "Severity of the alert."
+          }
+        },
+        "required": [
+          "alertId",
+          "originKind",
+          "severity"
+        ],
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": {}
+        }
+      },
+      "description": "The service made a new alert.",
+      "type": "pager.alert.triggered"
+    },
+    {
+      "dataSchema": {
+        "$defs": {
+          "EventResourceId": {
+            "description": "A UUID in lowercase text form. The pattern is RE2 syntax.",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Data of the event `pager.alert.acknowledged`. A principal acknowledged the alert.",
+        "properties": {
+          "alertId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the alert."
+          }
+        },
+        "required": [
+          "alertId"
+        ],
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": {}
+        }
+      },
+      "description": "A principal acknowledged an alert.",
+      "type": "pager.alert.acknowledged"
+    },
+    {
+      "dataSchema": {
+        "$defs": {
+          "EventResolvedBy": {
+            "anyOf": [
+              {
+                "const": "origin",
+                "type": "string"
+              },
+              {
+                "const": "principal",
+                "type": "string"
+              }
+            ],
+            "description": "Who resolved an alert, in an event. The API model `ResolverKind` in `services/pager/models/alert.tsp` has the same values. Change them together."
+          },
+          "EventResourceId": {
+            "description": "A UUID in lowercase text form. The pattern is RE2 syntax.",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Data of the event `pager.alert.resolved`. The origin or a principal resolved the alert.",
+        "properties": {
+          "alertId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the alert."
+          },
+          "resolvedBy": {
+            "$ref": "#/$defs/EventResolvedBy",
+            "description": "Tells if the origin or a principal resolved the alert."
+          }
+        },
+        "required": [
+          "alertId",
+          "resolvedBy"
+        ],
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": {}
+        }
+      },
+      "description": "The origin or a principal resolved an alert.",
+      "type": "pager.alert.resolved"
+    }
+  ],
+  "source": "/pager"
+}
