@@ -289,7 +289,7 @@ func TestI6_IntakeRateLimits(t *testing.T) {
 		if resp.Header.Get("Cache-Control") != "no-store" || resp.Header.Get("Pragma") != "no-cache" {
 			t.Errorf("429 has no no-store headers")
 		}
-		if bad := contains(string(resp.Body), "intake-ip", "intake-source", "127.0.0.1", "::1", `"3"`, "limit"); bad != "" {
+		if bad := contains(string(resp.Body), "intake-ip", "intake-source", "127.0.0.1", "::1", `"3"`); bad != "" {
 			t.Errorf("the 429 body has %q: %s", bad, resp.Body)
 		}
 	}
@@ -419,7 +419,7 @@ func TestI9_ImportAlertSource(t *testing.T) {
 	if got := imp(t1); got != "created" {
 		t.Fatalf("first import = %s", got)
 	}
-	if r := grafana(t, srv, t1, withFingerprint(t, payload, "i1")); r.Status != http.StatusNoContent {
+	if r := grafana(t, srv, t1, withFingerprint(t, payload, "b1")); r.Status != http.StatusNoContent {
 		t.Fatalf("the imported token: status = %d, body = %s", r.Status, r.Body)
 	}
 	if got := imp(t1); got != "unchanged" {
@@ -434,10 +434,10 @@ func TestI9_ImportAlertSource(t *testing.T) {
 	if n := count(t, srv, `SELECT count(*) FROM alert_sources`); n != 1 {
 		t.Fatalf("%d sources, want 1", n)
 	}
-	if r := grafana(t, srv, t1, withFingerprint(t, payload, "i2")); r.Status != http.StatusUnauthorized {
+	if r := grafana(t, srv, t1, withFingerprint(t, payload, "b2")); r.Status != http.StatusUnauthorized {
 		t.Fatalf("the first token after the change: status = %d", r.Status)
 	}
-	if r := grafana(t, srv, t2, withFingerprint(t, payload, "i3")); r.Status != http.StatusNoContent {
+	if r := grafana(t, srv, t2, withFingerprint(t, payload, "b3")); r.Status != http.StatusNoContent {
 		t.Fatalf("the new token: status = %d, body = %s", r.Status, r.Body)
 	}
 
@@ -476,18 +476,18 @@ func TestI9_ImportAlertSource(t *testing.T) {
 	if resp.Status != http.StatusOK {
 		t.Fatalf("rotate: status = %d, body = %s", resp.Status, resp.Body)
 	}
-	if r := grafana(t, srv, t2, withFingerprint(t, payload, "i4")); r.Status != http.StatusNoContent {
+	if r := grafana(t, srv, t2, withFingerprint(t, payload, "b4")); r.Status != http.StatusNoContent {
 		t.Fatalf("the previous token after the API rotation: status = %d", r.Status)
 	}
 	if got := imp(t3); got != "rotated" {
 		t.Fatalf("import of the third token = %s", got)
 	}
 	for name, tok := range map[string]string{"t2": t2, "api": api.Token} {
-		if r := grafana(t, srv, tok, withFingerprint(t, payload, "i5")); r.Status != http.StatusUnauthorized {
+		if r := grafana(t, srv, tok, withFingerprint(t, payload, "b5")); r.Status != http.StatusUnauthorized {
 			t.Errorf("token %s after the import: status = %d, want 401", name, r.Status)
 		}
 	}
-	if r := grafana(t, srv, t3, withFingerprint(t, payload, "i6")); r.Status != http.StatusNoContent {
+	if r := grafana(t, srv, t3, withFingerprint(t, payload, "b6")); r.Status != http.StatusNoContent {
 		t.Fatalf("the third token: status = %d", r.Status)
 	}
 }

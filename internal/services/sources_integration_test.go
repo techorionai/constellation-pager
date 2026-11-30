@@ -91,10 +91,12 @@ func TestI1_AlertSources(t *testing.T) {
 		t.Fatalf("rotate with 86401: status = %d, body = %s", resp.Status, resp.Body)
 	}
 	resp = srv.Do(t, http.MethodPost, sourcesPath+"/"+src.ID+"/rotate-token", admin, jsonBody(t, map[string]any{"gracePeriodSeconds": 0}))
-	resp.JSON(t, &rotated)
-	if resp.Status != http.StatusOK || rotated.Source.PreviousTokenExpiresAt != "" {
+	var immediate sourceWithToken
+	resp.JSON(t, &immediate)
+	if resp.Status != http.StatusOK || immediate.Source.PreviousTokenExpiresAt != "" || immediate.Token == rotated.Token {
 		t.Fatalf("rotate with 0: status = %d, body = %s", resp.Status, resp.Body)
 	}
+	rotated = immediate
 
 	// Delete.
 	if resp := srv.Do(t, http.MethodDelete, sourcesPath+"/"+src.ID, admin, nil); resp.Status != http.StatusNoContent {
