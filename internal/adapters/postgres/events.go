@@ -35,13 +35,15 @@ func (s *Events) MarkProcessed(ctx context.Context, eventSource, eventID string,
 }
 
 // AdvanceEndpoint saves the time of the last event of an endpoint. The row
-// changes only when the event time is later than the saved time.
+// changes only when the event time is not earlier than the saved time. For an
+// equal time, the event that the consumer handles last wins, because the stream
+// keeps the order of the events.
 func (s *Events) AdvanceEndpoint(ctx context.Context, endpointID, eventType string, eventTime, now time.Time) (bool, error) {
 	tag, err := clientpg.Conn(ctx, s.pool).Exec(ctx, `
 		INSERT INTO webhook_endpoint_states (endpoint_id, last_event_type, last_event_time, updated_at) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (endpoint_id) DO UPDATE SET last_event_type = EXCLUDED.last_event_type,
 			last_event_time = EXCLUDED.last_event_time, updated_at = EXCLUDED.updated_at
-		WHERE EXCLUDED.last_event_time > webhook_endpoint_states.last_event_time`,
+		WHERE EXCLUDED.last_event_time >= webhook_endpoint_states.last_event_time`,
 		endpointID, eventType, micro(eventTime), micro(now))
 	if err != nil {
 		return false, wrap("save the endpoint state", eventstore.ErrUnavailable, err)

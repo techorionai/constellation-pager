@@ -163,6 +163,11 @@ func errorLevel(err error) slog.Level {
 	if _, ok := apperrors.AsValidationError(err); ok {
 		return slog.LevelInfo
 	}
+	// A refused intake token is a caller error. The intake handler writes the
+	// security record of it.
+	if _, ok := queries.AsIntakeTokenError(err); ok {
+		return slog.LevelInfo
+	}
 	if pe, ok := apperrors.AsProblem(err); ok && pe.Status < http.StatusInternalServerError {
 		return slog.LevelInfo
 	}
@@ -674,18 +679,19 @@ const OperatorActor = "operator"
 // up to the batch size.
 type purgerSet []retention.Purger
 
-// Purge runs each purger and adds the counts. An error of one purger stops the
-// run and returns the count so far.
+// Purge runs each purger and adds the counts. An error of one purger does not
+// stop the other purgers. The result has the joined errors.
 func (p purgerSet) Purge(ctx context.Context, params retention.PurgeParams) (int, error) {
 	total := 0
+	var errs []error
 	for _, one := range p {
 		n, err := one.Purge(ctx, params)
 		total += n
 		if err != nil {
-			return total, err
+			errs = append(errs, err)
 		}
 	}
-	return total, nil
+	return total, errors.Join(errs...)
 }
 
 // startEventConsumer starts the consumer of the stream of the events service. A

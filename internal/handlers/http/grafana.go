@@ -142,13 +142,13 @@ func (s *Server) grafanaIntake(w http.ResponseWriter, r *http.Request) {
 	// 3. The token.
 	token, ok := bearerToken(r.Header.Get("Authorization"))
 	if !ok {
-		s.unauthorizedIntake(w, r, queries.ReasonUnknown)
+		s.unauthorizedIntake(w, r, queries.ReasonUnknown, "")
 		return
 	}
 	src, err := s.d.VerifyIntakeToken.Execute(ctx, queries.VerifyIntakeToken{Token: token, Kind: domain.SourceGrafana})
 	if err != nil {
 		if te, isToken := queries.AsIntakeTokenError(err); isToken {
-			s.unauthorizedIntake(w, r, te.Reason)
+			s.unauthorizedIntake(w, r, te.Reason, te.SourceID)
 			return
 		}
 		s.countIntake(ctx, resultError)
@@ -236,9 +236,10 @@ func (s *Server) intakeError(w http.ResponseWriter, r *http.Request, err error, 
 
 // unauthorizedIntake answers 401 invalid_intake_token. The problem does not say
 // if the token is unknown, expired, or of another kind. The reason is in the
-// security log and in the metric only.
-func (s *Server) unauthorizedIntake(w http.ResponseWriter, r *http.Request, reason string) {
-	s.refuseIntake(r.Context(), reason, "")
+// security log and in the metric only. The source ID is empty when the token
+// found no source.
+func (s *Server) unauthorizedIntake(w http.ResponseWriter, r *http.Request, reason, sourceID string) {
+	s.refuseIntake(r.Context(), reason, sourceID)
 	w.Header().Set("WWW-Authenticate", "Bearer")
 	s.writeProblem(w, r, http.StatusUnauthorized, CodeInvalidIntakeToken, "Unauthorized", "The intake token is not valid.")
 }

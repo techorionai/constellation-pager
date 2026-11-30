@@ -66,6 +66,6 @@ The alert has the origin `platform_event` and the app `events`. The `dedupKey` i
 The consumer is safe for a repeat and for a change of order:
 
 - The table `processed_events` keeps the source and the ID of each event. An event that came before changes nothing.
-- The table `webhook_endpoint_states` keeps the time of the last event of each endpoint. An event with an older time changes no alert. Thus a late `disabled` event does not open an alert for an endpoint that is enabled.
+- The table `webhook_endpoint_states` keeps the time of the last event of each endpoint. An event with an older time changes no alert. An event with the same time as the last event changes the alert, and the event that the consumer handles last wins. An event with no time or with a time that is not valid has the outcome `invalid` and changes no state. Thus a late `disabled` event does not open an alert for an endpoint that is enabled.
 
 The metric `constellation.pager.events.consumed` has the attributes `type` and `outcome`. The outcomes are `created`, `grouped`, `resolved`, `ignored`, `duplicate`, `stale`, `skipped`, and `invalid`. The type is `other` for a type that the pager does not use.

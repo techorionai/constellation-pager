@@ -61,8 +61,26 @@ func sourceErr(op string, err error) error {
 	return notFoundOr(op, sourcestore.ErrUnavailable, sourcestore.ErrNotFound, err)
 }
 
+// tokenUsedByOther tells whether a source other than id has the hash as its
+// current or previous token hash. A token must find one source only.
+func (s *Sources) tokenUsedByOther(ctx context.Context, id string, tokenHash []byte) (bool, error) {
+	var used bool
+	err := clientpg.Conn(ctx, s.pool).QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM alert_sources WHERE id::text <> $1 AND (token_hash = $2 OR previous_token_hash = $2))`,
+		id, tokenHash).Scan(&used)
+	if err != nil {
+		return false, wrap("check the token hash", sourcestore.ErrUnavailable, err)
+	}
+	return used, nil
+}
+
 // Create adds a source.
 func (s *Sources) Create(ctx context.Context, a domain.AlertSource, tokenHash []byte) error {
+	if used, err := s.tokenUsedByOther(ctx, a.ID, tokenHash); err != nil {
+		return err
+	} else if used {
+		return sourcestore.ErrTokenInUse
+	}
 	_, err := clientpg.Conn(ctx, s.pool).Exec(ctx, `
 		INSERT INTO alert_sources (id, name, kind, description, default_severity, token_hash, token_hint, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -174,6 +192,11 @@ func (s *Sources) Delete(ctx context.Context, id string) error {
 // SetToken sets the new token hash. The old hash becomes the previous hash when
 // previousUntil is set. Else the statement clears the previous hash.
 func (s *Sources) SetToken(ctx context.Context, id string, tokenHash []byte, hint string, previousUntil *time.Time, now time.Time) (domain.AlertSource, error) {
+	if used, err := s.tokenUsedByOther(ctx, id, tokenHash); err != nil {
+		return domain.AlertSource{}, err
+	} else if used {
+		return domain.AlertSource{}, sourcestore.ErrTokenInUse
+	}
 	var until *time.Time
 	if previousUntil != nil {
 		u := micro(*previousUntil)
@@ -199,12 +222,29 @@ func (s *Sources) FindByToken(ctx context.Context, tokenHash []byte) (sourcestor
 		kind, severity string
 		current        bool
 	)
-	err := clientpg.Conn(ctx, s.pool).QueryRow(ctx, `
+	// Read 2 rows at most. A hash that more than 1 source has gives no match, so
+	// the service never selects a source by chance.
+	rows, err := clientpg.Conn(ctx, s.pool).Query(ctx, `
 		SELECT id::text, kind, default_severity, token_hash = $1, previous_token_expires_at
-		FROM alert_sources WHERE token_hash = $1 OR previous_token_hash = $1`, tokenHash).
-		Scan(&m.SourceID, &kind, &severity, &current, &m.PreviousExpiresAt)
+		FROM alert_sources WHERE token_hash = $1 OR previous_token_hash = $1 LIMIT 2`, tokenHash)
 	if err != nil {
-		return sourcestore.TokenMatch{}, notFoundOr("find the alert source by token", sourcestore.ErrUnavailable, sourcestore.ErrNotFound, err)
+		return sourcestore.TokenMatch{}, wrap("find the alert source by token", sourcestore.ErrUnavailable, err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		n++
+		if n == 1 {
+			if err := rows.Scan(&m.SourceID, &kind, &severity, &current, &m.PreviousExpiresAt); err != nil {
+				return sourcestore.TokenMatch{}, wrap("find the alert source by token", sourcestore.ErrUnavailable, err)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return sourcestore.TokenMatch{}, wrap("find the alert source by token", sourcestore.ErrUnavailable, err)
+	}
+	if n != 1 {
+		return sourcestore.TokenMatch{}, sourcestore.ErrNotFound
 	}
 	m.Kind, m.DefaultSeverity = domain.SourceKind(kind), domain.Severity(severity)
 	m.Which = sourcestore.TokenCurrent

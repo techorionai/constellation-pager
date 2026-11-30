@@ -56,6 +56,16 @@ func TestU2_GrafanaDedupKey(t *testing.T) {
 	}
 }
 
+// R4 (review 005): a NUL character in a label does not make 2 label sets give
+// the same key.
+func TestGrafanaDedupKeyNUL(t *testing.T) {
+	one := firing(func(a *domain.GrafanaAlert) { a.Labels = map[string]string{"a": "x\x00b\x00y"} })
+	two := firing(func(a *domain.GrafanaAlert) { a.Labels = map[string]string{"a": "x", "b": "y"} })
+	if mustMap(t, one, "critical").DedupKey == mustMap(t, two, "critical").DedupKey {
+		t.Error("label sets with a NUL character give the same key")
+	}
+}
+
 // U3 (plan 002): the severity comes from the label or from the source default.
 func TestU3_GrafanaSeverity(t *testing.T) {
 	for _, tc := range []struct {

@@ -101,8 +101,12 @@ const (
 )
 
 // IntakeTokenError is the error of an intake token that the service refuses. Its
-// text has the reason only and never the token.
-type IntakeTokenError struct{ Reason string }
+// text has the reason only and never the token. SourceID is set when the token
+// found a source (the reasons expired and wrong_kind).
+type IntakeTokenError struct {
+	Reason   string
+	SourceID string
+}
 
 // Error returns the reason.
 func (e *IntakeTokenError) Error() string { return "the intake token is not valid: " + e.Reason }
@@ -162,10 +166,10 @@ func (h *VerifyIntakeTokenHandler) Execute(ctx context.Context, q VerifyIntakeTo
 		return IntakeSource{}, mapSourceStoreError(err)
 	}
 	if m.Which == sourcestore.TokenPrevious && (m.PreviousExpiresAt == nil || !h.now().Before(*m.PreviousExpiresAt)) {
-		return IntakeSource{}, &IntakeTokenError{Reason: ReasonExpired}
+		return IntakeSource{}, &IntakeTokenError{Reason: ReasonExpired, SourceID: m.SourceID}
 	}
 	if m.Kind != q.Kind {
-		return IntakeSource{}, &IntakeTokenError{Reason: ReasonWrongKind}
+		return IntakeSource{}, &IntakeTokenError{Reason: ReasonWrongKind, SourceID: m.SourceID}
 	}
 	return IntakeSource{ID: m.SourceID, DefaultSeverity: m.DefaultSeverity, Token: string(m.Which)}, nil
 }

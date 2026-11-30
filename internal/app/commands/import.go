@@ -94,6 +94,9 @@ func (h *ImportHandler) Execute(ctx context.Context, cmd ImportSource) (string, 
 		case err != nil:
 			return err
 		}
+		if rec.Source.Kind != cmd.Kind {
+			return fmt.Errorf("the source %q has the kind %q, not %q", cmd.Name, rec.Source.Kind, cmd.Kind)
+		}
 		if bytes.Equal(rec.TokenHash, hash) {
 			return nil
 		}
@@ -105,6 +108,9 @@ func (h *ImportHandler) Execute(ctx context.Context, cmd ImportSource) (string, 
 		return h.writeAudit(ctx, sourceAudit(ActionSourceRotateToken, "Alert source token rotated", s,
 			map[string]any{"gracePeriodSeconds": 0}, now))
 	}, transaction.Name("alert_source_import"))
+	if errors.Is(err, sourcestore.ErrTokenInUse) {
+		return "", errors.New("import the alert source: another alert source has this token")
+	}
 	if err != nil {
 		return "", fmt.Errorf("import the alert source: %w", err)
 	}

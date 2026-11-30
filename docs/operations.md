@@ -17,8 +17,10 @@ pager alert-sources import --name grafana --kind grafana --token-file /run/secre
 The command takes the token from the file or from standard input. It deletes one LF or one CRLF at the end. The token must match `^pgi_[A-Za-z0-9_-]{43}$`. A deploy makes a token with `openssl`:
 
 ```sh
-printf 'pgi_%s' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')" > token
+(umask 077 && printf 'pgi_%s' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')" > token)
 ```
+
+The token file is a secret. The command makes it with the mode 600, so only the owner can read it. Do not make the file with a wider mode. Delete the file when Grafana and the pager have the token.
 
 The same file goes to Grafana and to the import command. Run the import command as a one-shot container with the same environment as the service (`PAGER_*`). It runs the migrations first.
 
@@ -27,6 +29,8 @@ The same file goes to Grafana and to the import command. Run the import command 
 | No source has the name | The command makes the source with the default severity `critical` and no description. The output is `created`. |
 | The source has this token | No change and no audit entry. The output is `unchanged`. |
 | The source has another token | The command sets the new token and clears the previous token. The output is `rotated`. |
+| The source has another kind than `--kind` | The command stops with an error. It does not change the source. |
+| Another source has the token as its current or previous token | The command stops with an error. It does not change a source. |
 
 A change writes one audit entry with the actor `operator`: `pager:alert_source:create` or `pager:alert_source:rotate_token`. The entry has no token. A token change through the command has no grace period, because the operator controls both sides. The command exits with 2 for an argument that is not valid and with 1 for a failure. No message has the token.
 
@@ -39,6 +43,10 @@ A change writes one audit entry with the actor `operator`: `pager:alert_source:c
 If a token leaked, rotate with `gracePeriodSeconds` 0 and update Grafana at once. Grafana repeats the failed requests, so no alert is lost when the update is fast.
 
 With the command: run `alert-sources import` with the new token. The old token stops at once.
+
+## Delete an alert source
+
+A delete keeps the alerts of the source. Grafana cannot resolve them after the delete, because the token of the source is not valid. The retention job deletes only resolved alerts. Thus, before you delete a source, resolve its open alerts with the alert API.
 
 ## Check the intake
 

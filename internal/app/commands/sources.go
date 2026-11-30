@@ -19,7 +19,9 @@ import (
 const (
 	CodeSourceNotFound  = "alert_source_not_found"
 	CodeSourceNameTaken = "alert_source_name_taken"
-	CodeEmptyUpdate     = "empty_update"
+	// CodeSourceTokenInUse is the code of a token that another source has.
+	CodeSourceTokenInUse = "alert_source_token_in_use"
+	CodeEmptyUpdate      = "empty_update"
 )
 
 // SourceDeps are the dependencies of the alert source commands.
@@ -51,6 +53,8 @@ func mapSourceError(err error) error {
 		return apperrors.NewNotFound(CodeSourceNotFound, "The alert source does not exist.")
 	case errors.Is(err, sourcestore.ErrNameTaken):
 		return apperrors.NewConflict(CodeSourceNameTaken, "An alert source with this name exists.")
+	case errors.Is(err, sourcestore.ErrTokenInUse):
+		return apperrors.NewConflict(CodeSourceTokenInUse, "Another alert source has this token.")
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -86,8 +87,10 @@ func grafanaDedupKey(a GrafanaAlert) string {
 	sort.Strings(keys)
 	h := sha256.New()
 	for _, k := range keys {
-		// The length of each part makes the input unique for each set of labels.
-		_, _ = h.Write([]byte(k + "\x00" + a.Labels[k] + "\x00"))
+		// The length of each part makes the input unique for each set of labels,
+		// also when a text has a NUL character.
+		v := a.Labels[k]
+		_, _ = h.Write([]byte(strconv.Itoa(len(k)) + ":" + k + strconv.Itoa(len(v)) + ":" + v))
 	}
 	return "labels:" + hex.EncodeToString(h.Sum(nil))[:32]
 }

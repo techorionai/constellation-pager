@@ -96,11 +96,15 @@ func (h *EventHandler) Execute(ctx context.Context, cmd ConsumeEvent) (string, e
 		return EventOutcomeInvalid, nil
 	}
 	mapped := domain.MapEvent(cmd.Type, cmd.EndpointID, cmd.Reason)
+	if cmd.Time.IsZero() {
+		// An event with no time or a bad time has no place in the order of the
+		// endpoint, so it must not move the state of the endpoint.
+		h.d.Log.WarnContext(ctx, "the pager dropped an event with no valid time", "type", cmd.Type)
+		h.count(ctx, cmd.Type, EventOutcomeInvalid)
+		return EventOutcomeInvalid, nil
+	}
 	now := timestamp(h.d.Now)
 	at := cmd.Time
-	if at.IsZero() {
-		at = now
-	}
 	origin := domain.Origin{Kind: domain.OriginPlatformEvent, App: "events"}
 	extra := map[string]any{"eventSource": cmd.Source, "eventId": cmd.ID}
 	outcome := EventOutcomeIgnored

@@ -79,7 +79,8 @@ type Store interface {
 	// or ErrTokenInUse.
 	SetToken(ctx context.Context, id string, tokenHash []byte, hint string, previousUntil *time.Time, now time.Time) (domain.AlertSource, error)
 	// FindByToken finds the source with the token hash as its current or its
-	// previous token. It returns ErrNotFound if no source has the hash.
+	// previous token. It returns ErrNotFound if no source has the hash, and also
+	// if more than 1 source has it.
 	FindByToken(ctx context.Context, tokenHash []byte) (TokenMatch, error)
 	// Unavailable tells whether err means that the store cannot serve requests.
 	Unavailable(err error) bool

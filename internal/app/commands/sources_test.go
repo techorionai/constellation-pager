@@ -3,6 +3,7 @@ package commands_test
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,8 @@ type memSources struct {
 	hash   map[string][]byte
 	prev   map[string][]byte
 	nameOf map[string]string
+	// tokenInUse makes Create and SetToken return ErrTokenInUse.
+	tokenInUse bool
 }
 
 func newMemSources() *memSources {
@@ -30,6 +33,9 @@ func newMemSources() *memSources {
 }
 
 func (m *memSources) Create(_ context.Context, s domain.AlertSource, h []byte) error {
+	if m.tokenInUse {
+		return sourcestore.ErrTokenInUse
+	}
 	if _, ok := m.nameOf[s.Name]; ok {
 		return sourcestore.ErrNameTaken
 	}
@@ -76,6 +82,9 @@ func (m *memSources) Delete(_ context.Context, id string) error {
 	return nil
 }
 func (m *memSources) SetToken(_ context.Context, id string, h []byte, hint string, until *time.Time, now time.Time) (domain.AlertSource, error) {
+	if m.tokenInUse {
+		return domain.AlertSource{}, sourcestore.ErrTokenInUse
+	}
 	s, ok := m.byID[id]
 	if !ok {
 		return domain.AlertSource{}, sourcestore.ErrNotFound
@@ -237,7 +246,7 @@ func TestVerifyIntakeToken(t *testing.T) {
 	}
 	if _, err := verify.Execute(ctx, queries.VerifyIntakeToken{Token: res.Token, Kind: "alertmanager"}); err == nil {
 		t.Fatal("wrong kind: no error")
-	} else if te, ok := queries.AsIntakeTokenError(err); !ok || te.Reason != queries.ReasonWrongKind {
+	} else if te, ok := queries.AsIntakeTokenError(err); !ok || te.Reason != queries.ReasonWrongKind || te.SourceID != res.Source.ID {
 		t.Fatalf("wrong kind: %v", err)
 	}
 	grace := time.Hour
@@ -254,6 +263,11 @@ func TestVerifyIntakeToken(t *testing.T) {
 	clock = now.Add(time.Hour + time.Second)
 	if _, reason := check(res.Token); reason != queries.ReasonExpired {
 		t.Fatalf("old token after the grace period: %q", reason)
+	}
+	if _, err := verify.Execute(ctx, queries.VerifyIntakeToken{Token: res.Token, Kind: domain.SourceGrafana}); err == nil {
+		t.Fatal("expired token: no error")
+	} else if te, _ := queries.AsIntakeTokenError(err); te == nil || te.SourceID != res.Source.ID {
+		t.Fatalf("expired token: the error has no source ID: %v", err)
 	}
 }
 
@@ -322,7 +336,7 @@ func (m *memEvents) MarkProcessed(_ context.Context, source, id string, _ time.T
 	return true, nil
 }
 func (m *memEvents) AdvanceEndpoint(_ context.Context, id, _ string, at, _ time.Time) (bool, error) {
-	if last, ok := m.state[id]; ok && !at.After(last) {
+	if last, ok := m.state[id]; ok && at.Before(last) {
 		return false, nil
 	}
 	m.state[id] = at
@@ -392,5 +406,77 @@ func TestEventCommand(t *testing.T) {
 		if rec.entry.Details["eventSource"] != "/events" || rec.entry.Details["eventId"] == nil {
 			t.Errorf("entry details = %v", rec.entry.Details)
 		}
+	}
+}
+
+// R8 (review 005): an event with no time changes no state. An event with the same
+// time as the last event is applied.
+func TestEventCommandTime(t *testing.T) {
+	f := newFixture(t)
+	me := newMemEvents()
+	h, err := commands.NewEvent(commands.EventDeps{AlertDeps: f.deps, Events: me})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	run := func(id, typ string, at time.Time) string {
+		t.Helper()
+		out, err := h.Execute(context.Background(), commands.ConsumeEvent{
+			Source: "/events", ID: id, Type: typ, Time: at, EndpointID: "A", Reason: "failing",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := run("n1", domain.EventWebhookEndpointDisabled, time.Time{}); got != commands.EventOutcomeInvalid {
+		t.Fatalf("no time: %s", got)
+	}
+	if len(me.state) != 0 || len(f.store.alerts) != 0 {
+		t.Fatal("an event with no time changed the state or an alert")
+	}
+	if got := run("n2", domain.EventWebhookEndpointDisabled, t0); got != commands.OutcomeCreated {
+		t.Fatalf("disabled: %s", got)
+	}
+	if got := run("n3", domain.EventWebhookEndpointEnabled, t0); got != commands.OutcomeResolved {
+		t.Fatalf("enabled with the same time: %s", got)
+	}
+}
+
+// R6 and R7 (review 005): the import refuses another kind and a token of another
+// source. The API maps a token in use to 409.
+func TestImportSourceRefusals(t *testing.T) {
+	f := newFixture(t)
+	ms := newMemSources()
+	h, err := commands.NewImport(commands.ImportDeps{Tx: fakeTx{}, Audit: f.audit, Store: ms})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t1, _ := domain.NewToken()
+	if _, err := h.Execute(context.Background(), commands.ImportSource{Name: "grafana", Kind: domain.SourceGrafana, Token: t1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Execute(context.Background(), commands.ImportSource{Name: "grafana", Kind: "alertmanager", Token: t1}); err == nil {
+		t.Fatal("another kind: no error")
+	}
+	if ms.byID[ms.nameOf["grafana"]].Kind != domain.SourceGrafana {
+		t.Fatal("the import changed the kind")
+	}
+	ms.tokenInUse = true
+	t2, _ := domain.NewToken()
+	_, err = h.Execute(context.Background(), commands.ImportSource{Name: "other", Kind: domain.SourceGrafana, Token: t2})
+	if err == nil || !strings.Contains(err.Error(), "another alert source has this token") {
+		t.Fatalf("token in use: %v", err)
+	}
+	_, deps, ms2 := sourceFixture(t)
+	create, _ := commands.NewCreateSource(deps)
+	ms2.tokenInUse = true
+	_, err = create.Execute(context.Background(), commands.CreateSource{
+		Principal: auth.Principal{ID: "admin-1", Type: auth.PrincipalUser},
+		Input:     domain.SourceInput{Name: "grafana", Kind: domain.SourceGrafana},
+	})
+	pe, ok := apperrors.AsProblem(err)
+	if !ok || pe.Status != http.StatusConflict {
+		t.Fatalf("create with a token in use: %v", err)
 	}
 }

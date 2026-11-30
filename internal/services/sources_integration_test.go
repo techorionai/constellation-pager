@@ -3,6 +3,7 @@
 package services_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -203,5 +204,32 @@ func TestI1_SourcePages(t *testing.T) {
 	}
 	if resp := srv.Do(t, http.MethodGet, sourcesPath+"?pageToken=bad", viewer, nil); resp.Status != http.StatusBadRequest || resp.Code(t) != "invalid_page_token" {
 		t.Fatalf("bad token: status = %d, body = %s", resp.Status, resp.Body)
+	}
+}
+
+// R2 (review 005): a token hash that 2 sources have gives no match. The intake
+// refuses the token with 401. The token of the other source still works.
+func TestR2_TokenOfTwoSources(t *testing.T) {
+	srv := started(t)
+	a := createSource(t, srv, "source-a")
+	b := createSource(t, srv, "source-b")
+	payload := readGrafana(t, "firing.json")
+	if resp := grafana(t, srv, a.Token, payload); resp.Status != http.StatusNoContent {
+		t.Fatalf("token of A before the change: status = %d, body = %s", resp.Status, resp.Body)
+	}
+	// Force the state that the API and the import must not make: the previous
+	// token hash of B is the current token hash of A.
+	if _, err := srv.Pool(t).Exec(context.Background(), `
+		UPDATE alert_sources SET previous_token_hash = (SELECT token_hash FROM alert_sources WHERE id = $1::uuid),
+			previous_token_expires_at = now() + interval '1 hour'
+		WHERE id = $2::uuid`, a.Source.ID, b.Source.ID); err != nil {
+		t.Fatal(err)
+	}
+	resp := grafana(t, srv, a.Token, payload)
+	if resp.Status != http.StatusUnauthorized || resp.Code(t) != "invalid_intake_token" {
+		t.Fatalf("token of 2 sources: status = %d, body = %s", resp.Status, resp.Body)
+	}
+	if resp := grafana(t, srv, b.Token, payload); resp.Status != http.StatusNoContent {
+		t.Fatalf("token of B: status = %d, body = %s", resp.Status, resp.Body)
 	}
 }

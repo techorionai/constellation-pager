@@ -87,7 +87,8 @@ An alert source is one sender of alerts to the Grafana intake, for example one G
 | Update with no field | 400 `empty_update`. |
 | A field that is not valid | 422 `validation_failed` with the field in `errors`. |
 | A source that does not exist | 404 `alert_source_not_found`. |
-| Delete | 204. The alerts of the source stay. The token stops to be valid. |
+| Delete | 204. The alerts of the source stay. The token stops to be valid. No resolve from Grafana can get to the open alerts of the deleted source. Before the delete, resolve the open alerts of the source. |
+| Create or rotate with a token that another source has | 409 `alert_source_token_in_use`. |
 | Rotate with `gracePeriodSeconds` from 0 to 86400 | 200 with the source and the new token. |
 | Rotate with a grace period that is not valid | 422 `validation_failed`. |
 
@@ -161,6 +162,7 @@ The page size is from 1 to 200. The default is 50. A page token is opaque. It is
 | 404 | `alert_source_not_found` | The alert source does not exist. |
 | 409 | `alert_resolved` | An acknowledge of a resolved alert. |
 | 409 | `alert_source_name_taken` | The name of the alert source exists. |
+| 409 | `alert_source_token_in_use` | Another alert source has the token. |
 | 413 | `content_too_large` | The body is too large. |
 | 422 | `validation_failed` | A field is not valid. |
 | 422 | `app_claim_required` | The token has no valid `app` claim. |
