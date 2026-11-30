@@ -106,7 +106,7 @@ func TestI1_AlertSources(t *testing.T) {
 		t.Fatalf("second delete: status = %d, body = %s", resp.Status, resp.Body)
 	}
 
-	// create, create (other), update, rotate, rotate, delete: 6 changes with a
+	// create, update, create (other), rotate, rotate, delete: 6 changes with a
 	// success result, and 2 refusals (the bad name and the 86401 rotation).
 	entries := audits.WaitEvents(8)
 	success := auditWith(t, entries, "", "success")
@@ -114,7 +114,7 @@ func TestI1_AlertSources(t *testing.T) {
 		t.Fatalf("%d audit entries with success, want 6: %+v", len(success), success)
 	}
 	want := []string{
-		"pager:alert_source:create", "pager:alert_source:create", "pager:alert_source:update",
+		"pager:alert_source:create", "pager:alert_source:update", "pager:alert_source:create",
 		"pager:alert_source:rotate_token", "pager:alert_source:rotate_token", "pager:alert_source:delete",
 	}
 	for i, e := range success {
