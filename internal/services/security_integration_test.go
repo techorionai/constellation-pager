@@ -3,6 +3,7 @@
 package services_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -31,9 +32,9 @@ func TestI10_Authorization(t *testing.T) {
 	if resp := srv.Do(t, http.MethodGet, alertsPath, reporterToken(t), nil); resp.Status != http.StatusForbidden {
 		t.Fatalf("reporter list: status = %d", resp.Status)
 	}
-	noRoles := env.Token(t, "noroles-svc", apiAudience)
-	if resp := srv.Do(t, http.MethodGet, alertsPath+"/"+created.AlertID, noRoles, nil); resp.Status != http.StatusForbidden {
-		t.Fatalf("no role get: status = %d", resp.Status)
+	// A client with no role gets no token for the scopes of the pager.
+	if _, err := env.Source(t, "noroles-svc").Token(context.Background(), apiAudience, alertRead); err == nil {
+		t.Fatal("a client with no role got a token with the scope pager:alert:read")
 	}
 	other := env.Token(t, "reporter-svc", "identity")
 	if resp := srv.Do(t, http.MethodGet, alertsPath, other, nil); resp.Status != http.StatusUnauthorized {
