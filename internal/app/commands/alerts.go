@@ -138,6 +138,10 @@ type IntakeHandler struct {
 	limiter ratelimit.Limiter
 	limit   int
 	counter metric.Int64Counter
+	// failed counts the rate limit checks that failed.
+	failed metric.Int64Counter
+	// fallback limits each app in memory when the limiter fails.
+	fallback *RefusedLimiter
 }
 
 // NewIntake makes the handler. limit is the largest number of requests of one
@@ -155,7 +159,16 @@ func NewIntake(d AlertDeps, limiter ratelimit.Limiter, limit int) (*IntakeHandle
 	if err != nil {
 		return nil, fmt.Errorf("make the intake counter: %w", err)
 	}
-	return &IntakeHandler{d: d, limiter: limiter, limit: limit, counter: counter}, nil
+	failed, err := otel.Meter("pager").Int64Counter("constellation.pager.ratelimit.check_failed",
+		metric.WithUnit("{check}"),
+		metric.WithDescription("Intake rate limit checks that failed. The intake used the limit in memory."))
+	if err != nil {
+		return nil, fmt.Errorf("make the rate limit failure counter: %w", err)
+	}
+	return &IntakeHandler{
+		d: d, limiter: limiter, limit: limit, counter: counter, failed: failed,
+		fallback: NewRefusedLimiter(limit, d.Now),
+	}, nil
 }
 
 func (h *IntakeHandler) count(ctx context.Context, outcome string) {
@@ -183,8 +196,16 @@ func (h *IntakeHandler) Execute(ctx context.Context, cmd Intake) (IntakeResult, 
 	app := cmd.Principal.App
 	switch dec, err := h.limiter.Allow(ctx, "intake:"+app, h.limit, intakeWindow); {
 	case err != nil:
-		// A failed counter must not stop the alerts. The intake goes on.
+		// A failed counter must not stop the alerts, and it must not remove the
+		// limit. The handler uses a counter in memory for each app (decision D10).
+		h.failed.Add(context.WithoutCancel(ctx), 1)
 		h.d.Log.WarnContext(ctx, "the intake rate limit cannot be checked", "app", app, "error_type", fmt.Sprintf("%T", err))
+		if !h.fallback.Allow(app) {
+			h.count(ctx, OutcomeRateLimited)
+			pe := apperrors.NewProblem(429, CodeRateLimited, "The app sent too many requests. Try again later.")
+			pe.RetryAfter = intakeWindow
+			return IntakeResult{}, pe
+		}
 	case !dec.Allowed:
 		h.count(ctx, OutcomeRateLimited)
 		pe := apperrors.NewProblem(429, CodeRateLimited, "The app sent too many requests. Try again later.")

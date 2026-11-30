@@ -65,10 +65,18 @@ func ValidAppKey(s string) bool {
 // ValidUUID tells whether s is a UUID in lower case text form.
 func ValidUUID(s string) bool { return uuidLowerPattern.MatchString(s) }
 
-// hasControl tells whether s has a character from U+0000 to U+001F or U+007F.
+// hasControl tells whether s has a control character: U+0000 to U+001F, U+007F
+// to U+009F (C0, DEL, and C1 controls), the line separator U+2028, the
+// paragraph separator U+2029, or a bidirectional control (U+061C, U+200E,
+// U+200F, U+202A to U+202E, and U+2066 to U+2069).
 func hasControl(s string) bool {
 	for _, r := range s {
-		if r < 0x20 || r == 0x7f {
+		switch {
+		case r < 0x20, r >= 0x7f && r <= 0x9f:
+			return true
+		case r == 0x061c, r == 0x200e, r == 0x200f, r == 0x2028, r == 0x2029:
+			return true
+		case r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
 			return true
 		}
 	}

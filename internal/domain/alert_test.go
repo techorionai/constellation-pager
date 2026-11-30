@@ -54,7 +54,8 @@ func TestU6_Transitions(t *testing.T) {
 	}
 }
 
-// U7: CheckText refuses each character from U+0000 to U+001F and U+007F.
+// U7: CheckText refuses each character from U+0000 to U+001F and U+007F to
+// U+009F, U+2028, U+2029, and the bidirectional controls.
 func TestU7_CheckText(t *testing.T) {
 	for _, tc := range []struct {
 		name, s string
@@ -67,6 +68,15 @@ func TestU7_CheckText(t *testing.T) {
 		{"NUL", "a\x00b", false},
 		{"U+001F", "a\x1fb", false},
 		{"U+007F", "a\x7fb", false},
+		{"U+0080", "a\u0080b", false},
+		{"U+009F", "a\u009fb", false},
+		{"U+00A0", "a\u00a0b", true},
+		{"U+2028", "a\u2028b", false},
+		{"U+2029", "a\u2029b", false},
+		{"bidi override", "Disk OK \u202Eecitpircsbus", false},
+		{"U+2066", "a\u2066b", false},
+		{"U+200F", "a\u200fb", false},
+		{"U+061C", "a\u061cb", false},
 		{"accent", "é", true},
 	} {
 		if got := len(domain.CheckText("/summary", tc.s)) == 0; got != tc.ok {

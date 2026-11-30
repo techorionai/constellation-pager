@@ -17,7 +17,7 @@ Each response, also an error response, has `Cache-Control: no-store` and `Pragma
 | `AlertSources_*` (6 operations) | `/v1/alert-sources` | `pager:source:read` or `pager:source:write` | 501 `not_implemented` |
 | `GrafanaIntake_receive` | `POST /v1/intake/grafana` | None | 501 `not_implemented` |
 
-The 501 operations come with techorionai/constellation-pager#2. The service checks the token and the scope of the alert source operations before it gives 501. The Grafana intake has no check.
+The 501 operations come with techorionai/constellation-pager#2. The service checks the token and the scope of the alert source operations before it gives 501. The Grafana intake has no check. It gives 501 before the service reads the body.
 
 ## Roles
 
@@ -48,7 +48,7 @@ A resolve from the origin sets `resolvedBy.kind` to `origin`.
 | Field | Limit |
 | ----- | ----- |
 | `dedupKey` | 1 to 255 characters. `^[A-Za-z0-9._:/-]+$`. |
-| `summary` | 1 to 500 characters. No control character (U+0000 to U+001F and U+007F). |
+| `summary` | 1 to 500 characters. No control character: U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029, and the bidirectional controls (U+061C, U+200E, U+200F, U+202A to U+202E, and U+2066 to U+2069). |
 | `details` | 0 to 4096 characters. No NUL character. |
 | `labels` | A maximum of 32 entries. A key has 1 to 128 characters and matches `^[A-Za-z_][A-Za-z0-9_.-]*$`. A value has 0 to 512 characters. |
 | `resource.app` | An app key. |
@@ -61,6 +61,8 @@ A field that breaks a limit gives 422 `validation_failed` with the field in `err
 ### Rate limit
 
 Only `Alerts_create` has a rate limit. A request over the limit of its app gets 429 `rate_limited` with `Retry-After`. The other operations declare 429 for a later limit. See [Configuration](configuration.md).
+
+The counter is in Valkey. If Valkey fails, the service does not stop the intake. It writes a warning, counts the failed check in a metric, and uses a counter in memory for each app with the same limit. Each instance of the service has its own memory counter, so the total limit of an app is the limit multiplied by the number of instances until Valkey is back.
 
 ## Acknowledge and resolve
 

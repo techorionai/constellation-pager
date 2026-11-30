@@ -276,8 +276,10 @@ func (s *Server) protect(next http.Handler) http.Handler {
 		scopes, ok := s.d.Scopes[r.Pattern]
 		if ok && len(scopes) == 0 && r.Pattern == grafanaPattern {
 			// The Grafana intake has no bearer token of the platform. The intake
-			// token check comes in a later issue.
-			next.ServeHTTP(w, r)
+			// token check comes in a later issue. Until then the route returns 501
+			// here, before the generated code reads and decodes the body, so a
+			// caller with no token cannot make the service parse a large body.
+			s.writeProblem(w, r, http.StatusNotImplemented, CodeNotImplemented, "Not implemented", "This operation is not implemented yet.")
 			return
 		}
 		if !ok || s.authMW == nil {

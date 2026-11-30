@@ -34,4 +34,4 @@ An entry has the actor of the request. A change with no principal has the client
 
 The service limits the entries of refused requests for each principal (`PAGER_AUDIT__REFUSED_LIMIT_PER_MINUTE`). A request over the limit gives a warning log record and a metric, and no entry.
 
-A 429 and a 404 write no audit entry.
+A 429 and a 404 write no audit entry. An acknowledge or a resolve that gives 404 or 409 also writes no audit entry, because it changes no data.

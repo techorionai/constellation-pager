@@ -68,6 +68,7 @@ The commands lock the row of the alert with `SELECT ... FOR UPDATE`. A request t
 | `constellation.pager.alerts.intake` | Counter | `origin_kind`, `outcome` |
 | `constellation.pager.alerts.open` | Gauge | `status`, `severity` |
 | `constellation.pager.audit.refused_dropped` | Counter | None |
+| `constellation.pager.ratelimit.check_failed` | Counter | None |
 
 The outcomes of the intake counter are `created`, `grouped`, `resolved`, `ignored`, `rate_limited`, and `invalid`. A failed count of the gauge gives no observation.
 
