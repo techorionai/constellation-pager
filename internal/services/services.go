@@ -43,6 +43,7 @@ import (
 	"github.com/techorionai/constellation-platform-go/streams"
 	streamsvk "github.com/techorionai/constellation-platform-go/streams/valkey"
 	txpg "github.com/techorionai/constellation-platform-go/transaction/postgres"
+	"github.com/techorionai/constellation-platform-go/webhook"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/metric"
 
@@ -75,6 +76,8 @@ type options struct {
 	consumer   func(*streams.ConsumerOptions)
 	group      string
 	startID    string
+	noWorker   bool
+	backoff    webhook.Backoff
 }
 
 // Option changes the composition. The options are for tests. Production code
@@ -99,6 +102,16 @@ func WithConsumerOptions(f func(*streams.ConsumerOptions)) Option {
 // "0".
 func WithEventConsumerGroup(group, startID string) Option {
 	return func(o *options) { o.group, o.startID = group, startID }
+}
+
+// WithoutNotifyWorker starts the service with no notification worker. The option
+// is for tests with more than one instance. Production code does not use it.
+func WithoutNotifyWorker() Option { return func(o *options) { o.noWorker = true } }
+
+// WithNotifyBackoff sets the retry schedule of the notification worker. The option
+// is for tests. Production code uses the defaults.
+func WithNotifyBackoff(initial, maxWait time.Duration) Option {
+	return func(o *options) { o.backoff = webhook.Backoff{Initial: initial, Max: maxWait} }
 }
 
 // WithTestRoute adds a route for tests. The route runs inside the cache headers
@@ -451,7 +464,7 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		NotifyDeps: systemNotify,
 		Email:      emailout.New(emailClient, emailout.Config{From: cfg.Email.From, FromName: cfg.Email.FromName}),
 		Webhook:    a.webhookSender,
-		MaxAge:     cfg.Worker.MaxAge, Lease: cfg.NotifyLease(),
+		MaxAge:     cfg.Worker.MaxAge, Lease: cfg.NotifyLease(), Backoff: o.backoff,
 	})
 	if err != nil {
 		return nil, err
@@ -533,8 +546,10 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	if err := a.startEventConsumer(eventCmd, observe, o); err != nil {
 		return nil, err
 	}
-	if err := a.startNotifyWorker(notifyWorker, cfg, log); err != nil {
-		return nil, err
+	if !o.noWorker {
+		if err := a.startNotifyWorker(notifyWorker, cfg, log); err != nil {
+			return nil, err
+		}
 	}
 	a.serve(a.pub, a.pubL, "public")
 	a.state.MarkStarted()

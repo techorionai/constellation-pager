@@ -20,6 +20,7 @@ import (
 	clientvk "github.com/techorionai/constellation-platform-go/clients/valkey"
 	platformconfig "github.com/techorionai/constellation-platform-go/config"
 	"github.com/techorionai/constellation-platform-go/retention"
+	"github.com/techorionai/constellation-platform-go/secrets"
 	"github.com/techorionai/constellation-platform-go/streams"
 	valkeygo "github.com/valkey-io/valkey-go"
 
@@ -38,6 +39,9 @@ type settings struct {
 	panicPath                  bool
 	group, startID             string
 	consumer                   func(*streams.ConsumerOptions)
+	noWorker                   bool
+	backoffInitial, backoffMax time.Duration
+	noSenderRule               bool
 }
 
 // Option changes a test server.
@@ -71,6 +75,19 @@ func WithEventGroup(group, startID string) Option {
 func WithConsumerOptions(f func(*streams.ConsumerOptions)) Option {
 	return func(s *settings) { s.consumer = f }
 }
+
+// WithoutWorker starts the service with no notification worker. Another instance
+// with the same database can run the worker.
+func WithoutWorker() Option { return func(s *settings) { s.noWorker = true } }
+
+// WithNotifyBackoff sets a short retry schedule for the notification worker.
+func WithNotifyBackoff(initial, maxWait time.Duration) Option {
+	return func(s *settings) { s.backoffInitial, s.backoffMax = initial, maxWait }
+}
+
+// WithoutSenderRule starts the service with no sender rule for PagerFrom in the
+// email service. The tests that need no rule use a sender address of their own.
+func WithoutSenderRule() Option { return func(s *settings) { s.noSenderRule = true } }
 
 // PanicPath is the path of the test route that panics. WithPanicRoute adds it.
 const PanicPath = "/test/panic"
@@ -146,13 +163,20 @@ func (e *Env) StartE(t testing.TB, opts ...Option) (*Server, error) {
 		},
 		Client: e.ClientConfig(s.client),
 		Events: events.Config{URL: e.EventsURL, Timeout: 10 * time.Second, AllowInsecureHTTP: true},
+		Email: config.Email{
+			URL: e.EmailURL, Timeout: 10 * time.Second, AllowInsecureHTTP: true, From: PagerFrom, FromName: "Constellation Pager",
+		},
+		Secrets: secrets.Config{MasterKey: platformconfig.Secret(testMasterKey), MasterKeyID: "test"},
+		// The receivers of the tests run on the loopback address over http.
+		Webhooks: config.Webhooks{AllowedCIDRs: "127.0.0.0/8", AllowInsecureHTTP: true, Timeout: 10 * time.Second},
+		Worker:   config.Worker{Concurrency: 4, MaxAge: 2 * time.Hour},
 	}
 	cfg.Audit.RefusedLimitPerMinute = config.DefaultRefusedLimitPerMinute
 	cfg.Intake.ServiceRateLimitPerMinute = config.DefaultServiceRateLimitPerMinute
 	cfg.Intake.IPRateLimitPerMinute = config.DefaultGrafanaRateLimitPerMinute
 	cfg.Intake.SourceRateLimitPerMinute = config.DefaultGrafanaRateLimitPerMinute
 	job := retention.Config{Interval: time.Hour, BatchSize: retention.DefaultBatchSize}
-	cfg.Retention = config.Retention{Outbox: job, EventStream: job, AuditOutbox: job, AuditStream: job, Alerts: job, ProcessedEvents: job}
+	cfg.Retention = config.Retention{Outbox: job, EventStream: job, AuditOutbox: job, AuditStream: job, Alerts: job, ProcessedEvents: job, TestNotifications: job}
 	valkeyUser := ""
 	switch {
 	case s.valkeyUser != "":
@@ -191,6 +215,15 @@ func (e *Env) StartE(t testing.TB, opts ...Option) (*Server, error) {
 		e.dbSeq++
 		group, startID = fmt.Sprintf("pager.t%d", e.dbSeq), "$"
 		e.mu.Unlock()
+	}
+	if s.noWorker {
+		svcOpts = append(svcOpts, services.WithoutNotifyWorker())
+	}
+	if s.backoffInitial > 0 {
+		svcOpts = append(svcOpts, services.WithNotifyBackoff(s.backoffInitial, s.backoffMax))
+	}
+	if !s.noSenderRule && cfg.Email.From == PagerFrom {
+		e.EnsureSenderRule(t, PagerFrom)
 	}
 	svcOpts = append(svcOpts, services.WithEventConsumerGroup(group, startID))
 	if s.consumer != nil {
@@ -387,3 +420,7 @@ func (s *Server) Pool(t testing.TB) *pgxpool.Pool {
 	})
 	return s.pool
 }
+
+// testMasterKey is the master key of the secrets store in the tests: 32 bytes in
+// base64.
+const testMasterKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="

@@ -56,6 +56,8 @@ const (
 	alertManage  = "pager:alert:manage"
 	sourceRead   = "pager:source:read"
 	sourceWrite  = "pager:source:write"
+	channelRead  = "pager:channel:read"
+	channelWrite = "pager:channel:write"
 	apiAudience  = "pager"
 	alertsPath   = "/v1/alerts"
 	triggerError = "the trigger gives status %d, body = %s"
@@ -91,13 +93,13 @@ func responderToken(t *testing.T) string {
 // viewerToken is a token of the client viewer-svc (role pager:viewer).
 func viewerToken(t *testing.T) string {
 	t.Helper()
-	return env.Token(t, "viewer-svc", apiAudience, alertRead, sourceRead)
+	return env.Token(t, "viewer-svc", apiAudience, alertRead, sourceRead, channelRead)
 }
 
 // adminToken is a token of the client admin-svc (role pager:admin).
 func adminToken(t *testing.T) string {
 	t.Helper()
-	return env.Token(t, "admin-svc", apiAudience, alertCreate, alertRead, alertManage, sourceRead, sourceWrite)
+	return env.Token(t, "admin-svc", apiAudience, alertCreate, alertRead, alertManage, sourceRead, sourceWrite, channelRead, channelWrite)
 }
 
 func jsonBody(t *testing.T, v any) []byte {

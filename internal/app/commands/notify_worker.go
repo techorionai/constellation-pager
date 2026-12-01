@@ -47,6 +47,8 @@ type NotifyWorkerDeps struct {
 	MaxAge time.Duration
 	// Lease is the time of the lease of a claim.
 	Lease time.Duration
+	// Backoff is the retry schedule. A zero field gives RetryInitial or RetryMax.
+	Backoff webhook.Backoff
 	// Rand is the random source of the backoff. A nil value means math/rand.
 	Rand   func() float64
 	Tracer trace.Tracer
@@ -66,6 +68,12 @@ func NewNotifyWorker(d NotifyWorkerDeps) (*NotifyWorker, error) {
 	}
 	if err := d.check(); err != nil {
 		return nil, err
+	}
+	if d.Backoff.Initial <= 0 {
+		d.Backoff.Initial = RetryInitial
+	}
+	if d.Backoff.Max <= 0 {
+		d.Backoff.Max = RetryMax
 	}
 	if d.Rand == nil {
 		d.Rand = rand.Float64
@@ -91,7 +99,7 @@ func (w *NotifyWorker) Claim(ctx context.Context, limit int) ([]domain.ClaimedNo
 }
 
 func (w *NotifyWorker) backoff(attempt int) time.Duration {
-	return webhook.Backoff{Initial: RetryInitial, Max: RetryMax}.Next(attempt, w.d.Rand)
+	return w.d.Backoff.Next(attempt, w.d.Rand)
 }
 
 // Process sends one claimed notification and writes the result. A stop of ctx
@@ -239,7 +247,7 @@ func (w *NotifyWorker) retry(ctx context.Context, span trace.Span, c domain.Clai
 	now := timestamp(w.d.Now)
 	wait := w.backoff(n.Attempts)
 	if res.RetryAfter > 0 {
-		wait = min(res.RetryAfter, RetryMax)
+		wait = min(res.RetryAfter, w.d.Backoff.Max)
 	}
 	next := now.Add(wait)
 	if next.Sub(n.CreatedAt) > w.d.MaxAge {

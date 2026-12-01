@@ -20,7 +20,7 @@ import (
 
 // I1: startup. /readyz is 503 while the events service is not available, and
 // 200 after the manifest and the event types are published. Identity has the
-// manifest of the app pager. The events catalog has the 3 types of the pager
+// manifest of the app pager. The events catalog has the 5 types of the pager
 // service.
 func TestI1_Startup(t *testing.T) {
 	// A proxy that is stopped makes the events service not available.
@@ -62,8 +62,8 @@ func TestI1_Startup(t *testing.T) {
 		} `json:"items"`
 	}
 	catalog.JSON(t, &page)
-	if len(page.Items) != 3 || len(want) != 3 {
-		t.Fatalf("catalog = %+v, want 3 types", page.Items)
+	if len(page.Items) != 5 || len(want) != 5 {
+		t.Fatalf("catalog = %+v, want 5 types", page.Items)
 	}
 	for _, it := range page.Items {
 		if !want[it.Type] || it.App != "pager" {
@@ -107,7 +107,7 @@ func TestI12_ConcurrentStart(t *testing.T) {
 		srv.WaitReady(t)
 	}
 	pool := db.Pool(t)
-	for _, table := range []string{"platform_outbox_schema_migrations", "platform_audit_outbox_schema_migrations", "schema_migrations"} {
+	for _, table := range []string{"platform_outbox_schema_migrations", "platform_audit_outbox_schema_migrations", "platform_secrets_schema_migrations", "schema_migrations"} {
 		assertOneMigration(t, pool, table)
 	}
 	token := viewerToken(t)
