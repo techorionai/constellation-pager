@@ -39,6 +39,7 @@ func TestU9_ResultMap(t *testing.T) {
 		{"sender not allowed", status(422, `{"code":"sender_not_allowed"}`, nil), domain.OutcomePermanent, domain.KindSenderNotAllowed, 0},
 		{"invalid 400", status(400, "", nil), domain.OutcomePermanent, domain.KindInvalid, 0},
 		{"invalid 422", status(422, `{"code":"validation_failed"}`, nil), domain.OutcomePermanent, domain.KindInvalid, 0},
+		{"unauthorized 401", status(401, "", nil), domain.OutcomeRetry, domain.KindDenied, 0},
 		{"denied", status(403, "", nil), domain.OutcomePermanent, domain.KindDenied, 0},
 		{"rejected", status(301, "", nil), domain.OutcomePermanent, domain.KindRejected, 0},
 		{"key reused", status(422, `{"code":"idempotency_key_reused"}`, nil), domain.OutcomePermanent, domain.KindKeyReused, 0},

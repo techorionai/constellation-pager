@@ -225,6 +225,34 @@ func TestU6_Discord(t *testing.T) {
 	}
 }
 
+// U6b: the Discord cut never leaves a trailing backslash or splits an escape
+// pair, and a link URL has no backslash.
+func TestU6b_DiscordCutAndLinks(t *testing.T) {
+	a := alertFixture()
+	a.Summary = strings.Repeat("*", 3000)
+	a.Links = nil
+	raw, err := messageOf(a).DiscordBody()
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := decode(t, raw)["content"].(string)
+	if n := len([]rune(content)); n > domain.MaxDiscordContent {
+		t.Errorf("content length = %d", n)
+	}
+	if strings.Count(content, `\*`) != strings.Count(content, "*") {
+		t.Errorf("the cut split an escape pair")
+	}
+	a = alertFixture()
+	a.Links = []domain.Link{{Kind: "runbook", URL: "https://wiki.example.com/a_b(c)"}}
+	raw, err = messageOf(a).DiscordBody()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := decode(t, raw)["content"].(string); !strings.Contains(c, "https://wiki.example.com/a_b(c)") {
+		t.Errorf("the link URL is changed: %q", c)
+	}
+}
+
 // U7: the Teams body is a message with one Adaptive Card. The summary is in a
 // TextBlock.
 func TestU7_Teams(t *testing.T) {

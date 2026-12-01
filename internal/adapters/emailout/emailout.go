@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 
 	"github.com/techorionai/constellation-platform-go/clients/email"
 
@@ -88,6 +89,9 @@ func Result(err error) domain.SendResult {
 		return permanent(domain.KindSenderNotAllowed)
 	case errors.Is(err, email.ErrInvalid):
 		return permanent(domain.KindInvalid)
+	case isUnauthorized(err):
+		// A 401 can come from an old token that a new token fixes.
+		return retry(err, domain.KindDenied)
 	case errors.Is(err, email.ErrDenied):
 		return permanent(domain.KindDenied)
 	case errors.Is(err, email.ErrIdempotencyKeyReused):
@@ -96,6 +100,11 @@ func Result(err error) domain.SendResult {
 		// ErrRejected and each other error of the service.
 		return permanent(domain.KindRejected)
 	}
+}
+
+func isUnauthorized(err error) bool {
+	var e *email.Error
+	return errors.As(err, &e) && e.Status == http.StatusUnauthorized
 }
 
 func permanent(kind string) domain.SendResult {

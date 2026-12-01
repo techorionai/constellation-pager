@@ -88,13 +88,18 @@ After a 410, the other `pending` notifications of the channel fail with `channel
 | 409 `idempotency_request_in_progress` | Retry | `idempotency_in_progress` |
 | 422 `sender_not_allowed` | `failed` with `permanent_rejection` | `sender_not_allowed` |
 | 400, 413, or another 422 | `failed` with `permanent_rejection` | `invalid` |
-| 401 or 403 | `failed` with `permanent_rejection` | `denied` |
+| 401 | Retry. A new token can fix an old token. | `denied` |
+| 403 | `failed` with `permanent_rejection` | `denied` |
 | 422 `idempotency_key_reused` | `failed` with `permanent_rejection` | `idempotency_key_reused` |
 | Another 4xx or a 3xx | `failed` with `permanent_rejection` | `rejected` |
 
 The `Idempotency-Key` of an email is the ID of the notification. A retry after a timeout does not send a second email in 24 hours.
 
 `lastErrorKind` has no URL, no address, and no text of the receiver.
+
+### Delivery guarantee
+
+Delivery is at least once. If a send succeeds and the worker then cannot store the result `sent`, the notification stays in the status `sending`. After the lease ends, a worker sends it again. A webhook receiver can get a duplicate. A generic webhook has the same `webhook-id` in a duplicate, so the receiver can remove duplicates with this ID.
 
 ### The log
 

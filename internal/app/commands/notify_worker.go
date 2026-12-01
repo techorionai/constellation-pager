@@ -116,7 +116,7 @@ func (w *NotifyWorker) Process(ctx context.Context, c domain.ClaimedNotification
 	defer cancel()
 
 	if c.Channel == nil {
-		w.fail(fctx, c, domain.FailChannelDeleted, "", domain.ChannelKind(""), "")
+		w.fail(fctx, c, domain.FailChannelDeleted, "", domain.ChannelKind("unknown"), "")
 		return
 	}
 	ch := *c.Channel
@@ -194,6 +194,9 @@ func (w *NotifyWorker) load(ctx context.Context, req *notifier.Request, now time
 		return err
 	}
 	req.Secrets = []string{cur}
+	if exp := ch.PreviousSecretExpiresAt; exp != nil && !exp.After(now) {
+		w.dropPreviousSecret(ctx, ch.ID, now)
+	}
 	if exp := ch.PreviousSecretExpiresAt; exp != nil && exp.After(now) {
 		prev, err := w.d.Secrets.Get(ctx, ch.ID, channelsecrets.SlotSigningPrevious)
 		switch {
@@ -206,6 +209,30 @@ func (w *NotifyWorker) load(ctx context.Context, req *notifier.Request, now time
 		}
 	}
 	return nil
+}
+
+// dropPreviousSecret deletes the previous signing secret after the grace period
+// and clears the expiry time. A failure only gives a log entry, because the next
+// send tries again.
+func (w *NotifyWorker) dropPreviousSecret(ctx context.Context, channelID string, now time.Time) {
+	err := w.d.Tx.WithinTx(ctx, func(ctx context.Context) error {
+		c, err := w.d.Channels.GetForUpdate(ctx, channelID)
+		if err != nil {
+			return err
+		}
+		if c.PreviousSecretExpiresAt == nil || c.PreviousSecretExpiresAt.After(now) {
+			return nil
+		}
+		if err := w.d.Secrets.Delete(ctx, c.ID, channelsecrets.SlotSigningPrevious); err != nil {
+			return err
+		}
+		c.PreviousSecretExpiresAt = nil
+		return w.d.Channels.Update(ctx, c)
+	}, transaction.Name("drop_previous_channel_secret"))
+	if err != nil && ctx.Err() == nil {
+		w.d.Log.ErrorContext(ctx, "the previous secret of a notification channel is not deleted",
+			"channel_id", channelID, "error_type", fmt.Sprintf("%T", err))
+	}
 }
 
 func (w *NotifyWorker) logStoreError(ctx context.Context, span trace.Span, c domain.ClaimedNotification, err error) {

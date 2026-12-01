@@ -674,6 +674,8 @@ func TestI12_TwoInstances(t *testing.T) {
 func TestI13_NoSecretsInTelemetry(t *testing.T) {
 	logger, logs := testserver.NewLogCapture()
 	srv := started(t, testserver.WithLogger(logger))
+	events := env.NewStreamReader(t, testserver.EventStream)
+	audits := env.NewStreamReader(t, testserver.AuditStream)
 	rec := testserver.NewReceiver(t)
 	const pathToken, address = "path-token-9f3a", "private-rcpt@example.test" //nolint:gosec // A marker of a test.
 	hook := webhookChannel(t, srv, "secret-hook", "generic", rec.URL("/"+pathToken))
@@ -697,6 +699,90 @@ func TestI13_NoSecretsInTelemetry(t *testing.T) {
 			t.Errorf("a span has %q", secret)
 		}
 	}
+	// Plan D13: the audit entries and the events have no URL, address, or secret.
+	eventually(t, 30*time.Second, "the events and the audit entries", func() bool {
+		return len(eventsOfType(events.Events(), "pager.notification.sent")) >= 2 &&
+			len(auditWith(t, audits.Events(), "", "")) > 0
+	})
+	for _, secret := range []string{pathToken, address, hook.SigningSecret, r.SigningSecret} {
+		for _, e := range events.Events() {
+			if strings.Contains(string(e.Data), secret) {
+				t.Errorf("an event has %q", secret)
+			}
+		}
+		for _, e := range audits.Events() {
+			if strings.Contains(string(e.Data), secret) {
+				t.Errorf("an audit entry has %q", secret)
+			}
+		}
+	}
+}
+
+// I20: a delete of a channel during a send does not stop the send. The row gets
+// the status sent, and the delete gives 204.
+func TestI20_DeleteDuringSend(t *testing.T) {
+	var block atomic.Bool
+	block.Store(true)
+	begun := make(chan struct{}, 4)
+	release := make(chan struct{})
+	rec := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		if block.Load() {
+			begun <- struct{}{}
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer func() {
+		rec.CloseClientConnections()
+		rec.Close()
+	}()
+	srv := started(t)
+	ch := webhookChannel(t, srv, "doomed", "slack", rec.URL+"/slow").Channel
+	trigger(t, srv, triggerKey(), "critical")
+	select {
+	case <-begun:
+	case <-time.After(60 * time.Second):
+		t.Fatal("the receiver got no request")
+	}
+	resp := srv.Do(t, http.MethodDelete, channelsPath+"/"+ch.ID, adminToken(t), nil)
+	if resp.Status != http.StatusNoContent {
+		t.Fatalf("delete: %d %s", resp.Status, resp.Body)
+	}
+	block.Store(false)
+	close(release)
+	eventually(t, 60*time.Second, "the result of the send", func() bool {
+		return count(t, srv, `SELECT count(*) FROM notifications WHERE channel_id = $1 AND status = 'sent'`, ch.ID) == 1
+	})
+}
+
+// I21: after the grace period, the next send deletes the previous signing secret
+// and clears the expiry time.
+func TestI21_PreviousSecretDropped(t *testing.T) {
+	srv := started(t)
+	rec := testserver.NewReceiver(t)
+	admin := adminToken(t)
+	hook := webhookChannel(t, srv, "rotated", "generic", rec.URL("/generic"))
+	if resp := srv.Do(t, http.MethodPost, channelsPath+"/"+hook.Channel.ID+"/rotate-secret", admin, nil); resp.Status != http.StatusOK {
+		t.Fatalf("rotate: %d %s", resp.Status, resp.Body)
+	}
+	if n := count(t, srv, `SELECT count(*) FROM notification_channels WHERE id = $1 AND previous_secret_expires_at IS NOT NULL`, hook.Channel.ID); n != 1 {
+		t.Fatalf("channels with an expiry time = %d, want 1", n)
+	}
+	if _, err := srv.Pool(t).Exec(context.Background(),
+		`UPDATE notification_channels SET previous_secret_expires_at = now() - interval '1 minute' WHERE id = $1`, hook.Channel.ID); err != nil {
+		t.Fatal(err)
+	}
+	if resp := srv.Do(t, http.MethodPost, channelsPath+"/"+hook.Channel.ID+"/test", admin, nil); resp.Status != http.StatusAccepted {
+		t.Fatalf("test: %d", resp.Status)
+	}
+	eventually(t, 60*time.Second, "the cleared expiry time", func() bool {
+		return count(t, srv, `SELECT count(*) FROM notification_channels WHERE id = $1 AND previous_secret_expires_at IS NULL`, hook.Channel.ID) == 1
+	})
 }
 
 // I14: a shutdown during a send gives the lease back. The next instance sends the

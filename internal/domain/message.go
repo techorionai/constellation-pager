@@ -157,11 +157,52 @@ func (m Message) SlackBody() ([]byte, error) {
 // DiscordBody returns the body of a Discord webhook. allowed_mentions.parse is
 // empty, so that no text mentions a user, a role, or everyone.
 func (m Message) DiscordBody() ([]byte, error) {
-	text := markdownEscaper.Replace(m.PlainText())
 	return marshal(map[string]any{
-		"content":          truncateRunes(text, MaxDiscordContent),
+		"content":          m.discordContent(),
 		"allowed_mentions": map[string]any{"parse": []string{}},
 	})
+}
+
+// discordContent escapes the text one character at a time and stops before the
+// limit, so that the cut never splits an escape pair. The URL of a link is not
+// escaped, so that Discord shows it as a link.
+func (m Message) discordContent() string {
+	var b strings.Builder
+	n := 0
+	add := func(text string, escape bool) bool {
+		for _, r := range text {
+			unit := string(r)
+			if escape {
+				unit = markdownEscaper.Replace(unit)
+			}
+			size := utf8.RuneCountInString(unit)
+			if n+size > MaxDiscordContent {
+				return false
+			}
+			b.WriteString(unit)
+			n += size
+		}
+		return true
+	}
+	if m.Alert == nil {
+		add(TestText(m.ChannelName), true)
+		return b.String()
+	}
+	if !add(m.headline(), true) {
+		return b.String()
+	}
+	lines := m.bodyLines()
+	for _, l := range lines[:3] {
+		if !add("\n", false) || !add(l, true) {
+			return b.String()
+		}
+	}
+	for _, l := range m.Alert.Links {
+		if !add("\n", false) || !add("Link ("+CleanLine(l.Kind)+"): ", true) || !add(CleanLine(l.URL), false) {
+			return b.String()
+		}
+	}
+	return b.String()
 }
 
 // TeamsBody returns the body of a Microsoft Teams Workflows webhook: a message
