@@ -76,12 +76,13 @@ type Client struct {
 // register its event types. The other clients call the API of the service.
 var clientSpecs = []Client{
 	{ID: "events", App: "events"},
-	{ID: "pager", App: "pager", Roles: []string{"events:producer"}},
+	{ID: "email", App: "email", Roles: []string{"events:producer"}},
+	{ID: "pager", App: "pager", Roles: []string{"events:producer", "email:sender"}},
 	{ID: "reporter-svc", App: "reporter", Roles: []string{"pager:reporter"}},
 	{ID: "reporter2-svc", App: "reporter2", Roles: []string{"pager:reporter"}},
 	{ID: "responder-svc", App: "responder", Roles: []string{"pager:responder"}},
 	{ID: "viewer-svc", App: "viewer", Roles: []string{"pager:viewer"}},
-	{ID: "admin-svc", App: "admin", Roles: []string{"pager:admin"}},
+	{ID: "admin-svc", App: "admin", Roles: []string{"pager:admin", "email:admin"}},
 	{ID: "reader-svc", App: "reader", Roles: []string{"events:reader"}},
 	{ID: "noroles-svc", App: "noroles"},
 }
@@ -89,12 +90,18 @@ var clientSpecs = []Client{
 // Env holds the containers and the identity fixture. Many servers can share one
 // Env.
 type Env struct {
-	Network   *testcontainers.DockerNetwork
-	PG        *tcpostgres.PostgresContainer
-	VK        *tcvalkey.ValkeyContainer
-	Identity  testcontainers.Container
-	Events    testcontainers.Container
-	IssuerURL string
+	Network  *testcontainers.DockerNetwork
+	PG       *tcpostgres.PostgresContainer
+	VK       *tcvalkey.ValkeyContainer
+	Identity testcontainers.Container
+	Events   testcontainers.Container
+	// Email and Mailpit are the email service and its SMTP test server.
+	Email   testcontainers.Container
+	Mailpit testcontainers.Container
+	// EmailURL and MailpitURL are the URLs for the test process.
+	EmailURL   string
+	MailpitURL string
+	IssuerURL  string
 	// EventsURL is the URL of the events container for the test process.
 	EventsURL string
 	// EventsAddr is the host and port of the events container.
@@ -173,6 +180,8 @@ func NewEnv(ctx context.Context) (_ *Env, err error) {
 		`CREATE DATABASE identity OWNER identity`,
 		`CREATE ROLE events LOGIN PASSWORD 'evpass'`,
 		`CREATE DATABASE events OWNER events`,
+		`CREATE ROLE email LOGIN PASSWORD 'empass'`,
+		`CREATE DATABASE email OWNER email`,
 		`CREATE ROLE pager LOGIN PASSWORD 'pgrpass'`,
 	} {
 		if _, err := e.pgAdmin.Exec(ctx, sql); err != nil {
@@ -251,6 +260,9 @@ func NewEnv(ctx context.Context) (_ *Env, err error) {
 	if err := e.startEvents(ctx); err != nil {
 		return nil, err
 	}
+	if err := e.startMail(ctx); err != nil {
+		return nil, err
+	}
 	return e, nil
 }
 
@@ -309,6 +321,12 @@ func (e *Env) startEvents(ctx context.Context) error {
 func (e *Env) Close() {
 	if e.pgAdmin != nil {
 		e.pgAdmin.Close()
+	}
+	if e.Email != nil {
+		_ = testcontainers.TerminateContainer(e.Email)
+	}
+	if e.Mailpit != nil {
+		_ = testcontainers.TerminateContainer(e.Mailpit)
 	}
 	if e.Events != nil {
 		_ = testcontainers.TerminateContainer(e.Events)
@@ -445,6 +463,11 @@ func (e *Env) ContainerEnv(t testing.TB) map[string]string {
 		"PAGER_IDENTITY__ALLOW_INSECURE_HTTP":         "true",
 		"PAGER_EVENTS__URL":                           "http://events:8080",
 		"PAGER_EVENTS__ALLOW_INSECURE_HTTP":           "true",
+		"PAGER_EMAIL__URL":                            "http://email:8080",
+		"PAGER_EMAIL__ALLOW_INSECURE_HTTP":            "true",
+		"PAGER_EMAIL__FROM":                           PagerFrom,
+		"PAGER_SECRETS__MASTER_KEY":                   "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+		"PAGER_SECRETS__MASTER_KEY_ID":                "test",
 	}
 }
 

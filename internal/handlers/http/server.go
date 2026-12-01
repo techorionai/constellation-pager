@@ -99,6 +99,13 @@ var auditRoutes = map[string]auditRoute{
 	"POST /v1/alert-sources":                   {action: commands.ActionSourceCreate},
 	"PATCH /v1/alert-sources/{id}":             {action: commands.ActionSourceUpdate, targetType: commands.TargetSource, idParam: "id"},
 	"DELETE /v1/alert-sources/{id}":            {action: commands.ActionSourceDelete, targetType: commands.TargetSource, idParam: "id"},
+	"POST /v1/notification-channels":           {action: commands.ActionChannelCreate},
+	"PATCH /v1/notification-channels/{id}":     {action: commands.ActionChannelUpdate, targetType: commands.TargetChannel, idParam: "id"},
+	"DELETE /v1/notification-channels/{id}":    {action: commands.ActionChannelDelete, targetType: commands.TargetChannel, idParam: "id"},
+	"POST /v1/notification-channels/{id}/test": {action: commands.ActionChannelTest, targetType: commands.TargetChannel, idParam: "id"},
+	"POST /v1/notification-channels/{id}/rotate-secret": {
+		action: commands.ActionChannelRotateSecret, targetType: commands.TargetChannel, idParam: "id",
+	},
 	"POST /v1/alert-sources/{id}/rotate-token": {action: commands.ActionSourceRotateToken, targetType: commands.TargetSource, idParam: "id"},
 }
 
@@ -157,6 +164,15 @@ type Deps struct {
 	RotateSourceToken executor.ExecutorWithReturn[commands.RotateSourceToken, commands.SourceWithToken]
 	GetSource         executor.ExecutorWithReturn[queries.GetSource, domain.AlertSource]
 	ListSources       executor.ExecutorWithReturn[queries.ListSources, queries.ListSourcesResult]
+
+	CreateChannel       executor.ExecutorWithReturn[commands.CreateChannel, commands.ChannelWithSecret]
+	UpdateChannel       executor.ExecutorWithReturn[commands.UpdateChannel, domain.Channel]
+	DeleteChannel       executor.ExecutorWithReturn[commands.DeleteChannel, struct{}]
+	TestChannel         executor.ExecutorWithReturn[commands.TestChannel, domain.Notification]
+	RotateChannelSecret executor.ExecutorWithReturn[commands.RotateChannelSecret, commands.ChannelWithSecret]
+	GetChannel          executor.ExecutorWithReturn[queries.GetChannel, domain.Channel]
+	ListChannels        executor.ExecutorWithReturn[queries.ListChannels, queries.ListChannelsResult]
+	ListNotifications   executor.ExecutorWithReturn[queries.ListNotifications, queries.ListNotificationsResult]
 
 	// The Grafana intake. IntakeLimits are the rate limits of the intake.
 	// VerifyIntakeToken finds the alert source of a token. GrafanaIntake maps and

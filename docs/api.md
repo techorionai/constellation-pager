@@ -21,6 +21,15 @@ Each response, also an error response, has `Cache-Control: no-store` and `Pragma
 | `AlertSources_delete` | `DELETE /v1/alert-sources/{id}` | `pager:source:write` | Works |
 | `AlertSources_rotateToken` | `POST /v1/alert-sources/{id}/rotate-token` | `pager:source:write` | Works |
 | `GrafanaIntake_receive` | `POST /v1/intake/grafana` | None. The intake token of an alert source. | Works |
+| `NotificationChannels_list` | `GET /v1/notification-channels` | `pager:channel:read` | Works |
+| `NotificationChannels_create` | `POST /v1/notification-channels` | `pager:channel:write` | Works |
+| `NotificationChannels_get` | `GET /v1/notification-channels/{id}` | `pager:channel:read` | Works |
+| `NotificationChannels_update` | `PATCH /v1/notification-channels/{id}` | `pager:channel:write` | Works |
+| `NotificationChannels_delete` | `DELETE /v1/notification-channels/{id}` | `pager:channel:write` | Works |
+| `NotificationChannels_test` | `POST /v1/notification-channels/{id}/test` | `pager:channel:write` | Works |
+| `NotificationChannels_rotateSecret` | `POST /v1/notification-channels/{id}/rotate-secret` | `pager:channel:write` | Works |
+| `NotificationChannels_listNotifications` | `GET /v1/notification-channels/{id}/notifications` | `pager:channel:read` | Works |
+| `Notifications_list` | `GET /v1/alerts/{id}/notifications` | `pager:alert:read` | Works |
 
 No operation returns 501.
 
@@ -30,8 +39,8 @@ No operation returns 501.
 | ---- | ----------- |
 | `reporter` | `pager:alert:create` |
 | `responder` | `pager:alert:read`, `pager:alert:manage` |
-| `viewer` | `pager:alert:read`, `pager:source:read` |
-| `admin` | All 5 permissions |
+| `viewer` | `pager:alert:read`, `pager:source:read`, `pager:channel:read` |
+| `admin` | All 7 permissions |
 
 ## Intake for services
 
@@ -171,3 +180,36 @@ The page size is from 1 to 200. The default is 50. A page token is opaque. It is
 | 422 | `too_many_alerts` | The Grafana request has more than 100 alerts. |
 | 429 | `rate_limited` | The app, the client IP address, or the alert source is over its limit. |
 | 503 | `unavailable` | The database is not available. `Retry-After` is 5. |
+
+## Notification channels
+
+See [Outputs](outputs.md) for the channels, the formats, and the results.
+
+### Field rules
+
+| Field | Rule |
+| ----- | ---- |
+| `name` | `^[a-z][a-z0-9-]{0,62}$`. |
+| `addresses` | 1 to 20 addresses with 3 to 254 characters. |
+| `url` | A maximum of 2048 characters. |
+| `kind` and `format` | They cannot change. |
+
+The domain checks each rule, and the Problem names the field in `errors`.
+
+| Case | Answer |
+| ---- | ------ |
+| A field of the other kind (`addresses` on a webhook channel, `url` on an email channel) | 422 `validation_failed` |
+| An update with no field | 400 `empty_update` |
+| A URL with a form that is not valid, or a URL that is too long | 422 `invalid_webhook_url`, field `/url` |
+| A URL with a refused address | 422 `webhook_url_refused`, field `/url` |
+| An unknown channel | 404 `notification_channel_not_found` |
+| A name that exists | 409 `notification_channel_name_taken` |
+| A test of a disabled channel | 409 `notification_channel_disabled` |
+| A rotation of a channel with no signing secret | 409 `no_signing_secret` |
+| `Notifications_list` for an unknown alert | 404 `alert_not_found` |
+
+`enabled` `false` sets `disabledReason` to `admin`. `enabled` `true` clears `disabledReason`, also the value `gone`.
+
+The create and rotate operations of a `generic` channel give `signingSecret` one time. No response has the webhook URL.
+
+The channel operations and the notification operations have no rate limit in this release. The 429 response in the contract is for a later limit.

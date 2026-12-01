@@ -16,6 +16,10 @@ const (
 	OpAlertsList     = "Alerts_list"
 	OpActivitiesList = "AlertActivities_list"
 	OpSourcesList    = "AlertSources_list"
+	// The operations of the channels and of the notifications.
+	OpChannelsList             = "NotificationChannels_list"
+	OpChannelNotificationsList = "NotificationChannels_listNotifications"
+	OpAlertNotificationsList   = "Notifications_list"
 )
 
 // checkBytes is the length of the check value at the end of a token.

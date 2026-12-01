@@ -60,6 +60,10 @@ const (
 	ActivityTriggered    ActivityKind = "triggered"
 	ActivityAcknowledged ActivityKind = "acknowledged"
 	ActivityResolved     ActivityKind = "resolved"
+	// ActivityNotificationSent and ActivityNotificationFailed have no actor, a
+	// notification ID, and a channel ID.
+	ActivityNotificationSent   ActivityKind = "notification_sent"
+	ActivityNotificationFailed ActivityKind = "notification_failed"
 )
 
 // PrincipalRef names the principal that did an action on an alert. Type is the
@@ -148,6 +152,9 @@ type Activity struct {
 	At              time.Time
 	Actor           *PrincipalRef
 	OccurrenceCount int
+	// NotificationID and ChannelID are set for the notification kinds only.
+	NotificationID string
+	ChannelID      string
 }
 
 // ErrAlertResolved means that the alert is resolved and cannot be acknowledged.

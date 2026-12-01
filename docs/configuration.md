@@ -10,7 +10,7 @@ All variables have the prefix `PAGER_`. Two underscores divide the parts of a na
 | `PAGER_HTTP__ADDR` | `:8080` | The public address. |
 | `PAGER_HTTP__TRUSTED_PROXIES` | Empty | A comma list of CIDR prefixes. The service ignores `X-Forwarded-For` from other addresses. |
 | `PAGER_ADMIN__*` | `:9090` | The admin server. See `platform-go` `health.Config`. |
-| `PAGER_DATABASE__*` | None | The PostgreSQL client. `PAGER_DATABASE__MAX_CONNS` must be 10 or more. |
+| `PAGER_DATABASE__*` | None | The PostgreSQL client. `PAGER_DATABASE__MAX_CONNS` must be 10 plus `PAGER_WORKER__CONCURRENCY` or more (14 for the default). |
 | `PAGER_VALKEY__*` | None | The Valkey client. The key prefix is `pager`. |
 | `PAGER_AUTH__ISSUER` | Required | The issuer of the identity service. |
 | `PAGER_AUTH__*` | See `platform-go` | The JWT verifier. The audience is always `pager`. |
@@ -23,7 +23,21 @@ All variables have the prefix `PAGER_`. Two underscores divide the parts of a na
 | `PAGER_INTAKE__SERVICE_RATE_LIMIT_PER_MINUTE` | `600` | From 1 to 100000. The limit of `Alerts_create` requests for each app. |
 | `PAGER_INTAKE__IP_RATE_LIMIT_PER_MINUTE` | `600` | From 1 to 100000. The limit of Grafana intake requests for each client IP address. It applies before the token check. |
 | `PAGER_INTAKE__SOURCE_RATE_LIMIT_PER_MINUTE` | `600` | From 1 to 100000. The limit of Grafana intake requests for each alert source. It applies after the token check. |
-| `PAGER_RETENTION__{OUTBOX,EVENT_STREAM,AUDIT_OUTBOX,AUDIT_STREAM,ALERTS,PROCESSED_EVENTS}__*` | See [Retention](retention.md) | `PERIOD`, `INTERVAL`, and `BATCH_SIZE` of each job. |
+| `PAGER_EMAIL__URL` | Required | The base URL of the email service. The start fails without it. |
+| `PAGER_EMAIL__FROM` | Required | The sender address of the emails. A sender rule of the app `pager` must allow it. The start fails without it. |
+| `PAGER_EMAIL__FROM_NAME` | `Constellation Pager` | The display name of the sender. |
+| `PAGER_EMAIL__TIMEOUT` | `10s` | From 1 s to 60 s. The limit of one request to the email service. |
+| `PAGER_EMAIL__ALLOW_INSECURE_HTTP` | `false` | Lets the email URL use `http`. Use it for local tests only. |
+| `PAGER_SECRETS__MASTER_KEY` or `PAGER_SECRETS__MASTER_KEY_FILE` | Required | The master key of the secrets store: 32 bytes in base64. |
+| `PAGER_SECRETS__MASTER_KEY_ID` | Required | The ID of the master key. `^[a-z0-9-]{1,32}$`. |
+| `PAGER_SECRETS__PREVIOUS_KEYS` or `PAGER_SECRETS__PREVIOUS_KEYS_FILE` | Empty | The previous keys for a rotation: `<id>:<base64>` items, divided by commas. |
+| `PAGER_WEBHOOKS__ALLOW_PRIVATE_TARGETS` | `false` | Lets a channel point to the private address ranges. |
+| `PAGER_WEBHOOKS__ALLOWED_CIDRS` | Empty | A comma list of CIDR prefixes. The address rules accept a loopback, link-local, or private address in them. A metadata address is never accepted. |
+| `PAGER_WEBHOOKS__ALLOW_INSECURE_HTTP` | `false` | Lets a channel have an `http` URL. |
+| `PAGER_WEBHOOKS__TIMEOUT` | `10s` | From 1 s to 60 s. The limit of one send to a webhook. |
+| `PAGER_WORKER__CONCURRENCY` | `4` | From 1 to 64. The number of sends at the same time in one instance. |
+| `PAGER_WORKER__MAX_AGE` | `2h` | From 1 minute to 24 hours. A notification that is older than this time fails with `attempts_exhausted`. |
+| `PAGER_RETENTION__{OUTBOX,EVENT_STREAM,AUDIT_OUTBOX,AUDIT_STREAM,ALERTS,PROCESSED_EVENTS,TEST_NOTIFICATIONS}__* | See [Retention](retention.md) | `PERIOD`, `INTERVAL`, and `BATCH_SIZE` of each job. |
 
 The variable `PAGER_AUTH__AUDIENCE` has no effect. The audience of the service is the constant `pager`.
 
@@ -55,3 +69,11 @@ The service uses no Valkey script.
 ## Identity client
 
 The client of the service needs the role `events:producer`, to register the event types.
+
+## Outputs
+
+The email client of the pager needs the role `email:sender` in the identity service. An admin of the email service must make a sender rule of the app `pager` for `PAGER_EMAIL__FROM`. See [Outputs](outputs.md).
+
+The lease of a notification is the larger of `PAGER_EMAIL__TIMEOUT` and `PAGER_WEBHOOKS__TIMEOUT`, plus 30 seconds.
+
+The settings `PAGER_WEBHOOKS__ALLOW_PRIVATE_TARGETS`, `PAGER_WEBHOOKS__ALLOWED_CIDRS`, and `PAGER_WEBHOOKS__ALLOW_INSECURE_HTTP` weaken the address rules. Keep the defaults in production.
