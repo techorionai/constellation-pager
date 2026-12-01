@@ -88,9 +88,24 @@ func Activity(a domain.Activity) (gen.AlertActivity, error) {
 		return gen.AlertActivity{}, err
 	}
 	count := int32(a.OccurrenceCount) //nolint:gosec // The count is a small number.
-	return gen.AlertActivity{
+	out := gen.AlertActivity{
 		Id: id, AlertId: alertID, Kind: gen.AlertActivityKind(a.Kind), At: a.At, Actor: principal(a.Actor), OccurrenceCount: &count,
-	}, nil
+	}
+	if a.NotificationID != "" {
+		nid, err := parseID("notification", a.NotificationID)
+		if err != nil {
+			return gen.AlertActivity{}, err
+		}
+		out.NotificationId = &nid
+	}
+	if a.ChannelID != "" {
+		cid, err := parseID("notification channel", a.ChannelID)
+		if err != nil {
+			return gen.AlertActivity{}, err
+		}
+		out.ChannelId = &cid
+	}
+	return out, nil
 }
 
 // Source maps an alert source to the type of the contract. It returns an error
@@ -115,4 +130,85 @@ func SourceWithToken(s domain.AlertSource, token string) (gen.AlertSourceWithTok
 		return gen.AlertSourceWithToken{}, err
 	}
 	return gen.AlertSourceWithToken{Source: src, Token: token}, nil
+}
+
+// Channel maps a notification channel to the type of the contract. It has no
+// webhook URL and no secret. It returns an error if the ID is not a UUID.
+func Channel(c domain.Channel) (gen.NotificationChannel, error) {
+	id, err := parseID("notification channel", c.ID)
+	if err != nil {
+		return gen.NotificationChannel{}, err
+	}
+	notifyOn := make([]gen.ChannelNotifyOn, 0, len(c.NotifyOn))
+	for _, t := range c.NotifyOn {
+		notifyOn = append(notifyOn, gen.ChannelNotifyOn(t))
+	}
+	out := gen.NotificationChannel{
+		Id: id, Name: c.Name, Kind: gen.ChannelKind(c.Kind), Enabled: c.Enabled, MinSeverity: gen.AlertSeverity(c.MinSeverity),
+		NotifyOn: notifyOn, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+	if c.DisabledReason != "" {
+		r := gen.ChannelDisabledReason(c.DisabledReason)
+		out.DisabledReason = &r
+	}
+	if c.Kind == domain.ChannelEmail {
+		addr := append([]string{}, c.Addresses...)
+		out.Addresses = &addr
+	}
+	if c.Format != "" {
+		f := gen.WebhookFormat(c.Format)
+		out.Format = &f
+	}
+	if c.URLHost != "" {
+		h := c.URLHost
+		out.UrlHost = &h
+	}
+	return out, nil
+}
+
+// ChannelWithSecret maps a channel and its signing secret. An empty secret is not
+// in the result.
+func ChannelWithSecret(c domain.Channel, secret string) (gen.NotificationChannelWithSecret, error) {
+	ch, err := Channel(c)
+	if err != nil {
+		return gen.NotificationChannelWithSecret{}, err
+	}
+	out := gen.NotificationChannelWithSecret{Channel: ch}
+	if secret != "" {
+		out.SigningSecret = &secret
+	}
+	return out, nil
+}
+
+// Notification maps a notification to the type of the contract.
+func Notification(n domain.Notification) (gen.Notification, error) {
+	id, err := parseID("notification", n.ID)
+	if err != nil {
+		return gen.Notification{}, err
+	}
+	cid, err := parseID("notification channel", n.ChannelID)
+	if err != nil {
+		return gen.Notification{}, err
+	}
+	out := gen.Notification{
+		Id: id, ChannelId: cid, Trigger: gen.NotificationTrigger(n.Trigger), Status: gen.NotificationStatus(n.Status),
+		Attempts:  int32(n.Attempts), //nolint:gosec // The count is a small number.
+		CreatedAt: n.CreatedAt, UpdatedAt: n.UpdatedAt, SentAt: n.SentAt,
+	}
+	if n.AlertID != "" {
+		aid, err := parseID("alert", n.AlertID)
+		if err != nil {
+			return gen.Notification{}, err
+		}
+		out.AlertId = &aid
+	}
+	if n.FailureCode != "" {
+		f := gen.NotificationFailureCode(n.FailureCode)
+		out.FailureCode = &f
+	}
+	if n.LastErrorKind != "" {
+		k := n.LastErrorKind
+		out.LastErrorKind = &k
+	}
+	return out, nil
 }

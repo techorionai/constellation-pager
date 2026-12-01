@@ -17,6 +17,8 @@ import (
 	apperrors "github.com/techorionai/constellation-pager/internal/common/errors"
 	"github.com/techorionai/constellation-pager/internal/domain"
 	"github.com/techorionai/constellation-pager/internal/ports/alertstore"
+	"github.com/techorionai/constellation-pager/internal/ports/channelstore"
+	"github.com/techorionai/constellation-pager/internal/ports/notificationstore"
 	"github.com/techorionai/constellation-pager/internal/ports/ratelimit"
 )
 
@@ -49,6 +51,10 @@ type AlertDeps struct {
 	// NotifyEvents tells the event relay that a new event exists. It runs after
 	// the commit. It can be nil.
 	NotifyEvents func()
+	// Channels and Notifications add the notifications of a change (plan 003 D3).
+	// The service sets both. If one is nil, the commands add no notification.
+	Channels      channelstore.Store
+	Notifications notificationstore.Store
 }
 
 func (d *AlertDeps) check() error {
@@ -318,6 +324,9 @@ func (d AlertDeps) triggerIn(ctx context.Context, origin domain.Origin, in domai
 	if err != nil {
 		return IntakeResult{}, err
 	}
+	if err := d.enqueue(ctx, r.Alert, domain.TriggerTriggered, now); err != nil {
+		return IntakeResult{}, err
+	}
 	return IntakeResult{Outcome: OutcomeCreated, AlertID: r.Alert.ID}, nil
 }
 
@@ -340,6 +349,9 @@ func (d AlertDeps) resolveIn(ctx context.Context, origin domain.Origin, dedupKey
 	}
 	err = d.writeEvent(ctx, EventResolved, a.ID, map[string]any{"alertId": a.ID, "resolvedBy": string(domain.ResolverOrigin)})
 	if err != nil {
+		return IntakeResult{}, err
+	}
+	if err := d.enqueue(ctx, a, domain.TriggerResolved, now); err != nil {
 		return IntakeResult{}, err
 	}
 	return IntakeResult{Outcome: OutcomeResolved, AlertID: a.ID}, nil
@@ -397,7 +409,10 @@ func (h *AcknowledgeHandler) Execute(ctx context.Context, cmd AcknowledgeAlert) 
 		if err := h.d.writeAudit(ctx, AuditEntry(ActionAlertAcknowledge, "Alert acknowledged", a, now)); err != nil {
 			return err
 		}
-		return h.d.writeEvent(ctx, EventAcknowledged, a.ID, map[string]any{"alertId": a.ID})
+		if err := h.d.writeEvent(ctx, EventAcknowledged, a.ID, map[string]any{"alertId": a.ID}); err != nil {
+			return err
+		}
+		return h.d.enqueue(ctx, a, domain.TriggerAcknowledged, now)
 	}, transaction.Name("alert_acknowledge"))
 	switch {
 	case errors.Is(err, alertstore.ErrNotFound):
@@ -457,7 +472,11 @@ func (h *ResolveHandler) Execute(ctx context.Context, cmd ResolveAlert) (domain.
 		if err := h.d.writeAudit(ctx, AuditEntry(ActionAlertResolve, "Alert resolved", a, now)); err != nil {
 			return err
 		}
-		return h.d.writeEvent(ctx, EventResolved, a.ID, map[string]any{"alertId": a.ID, "resolvedBy": string(domain.ResolverPrincipal)})
+		err = h.d.writeEvent(ctx, EventResolved, a.ID, map[string]any{"alertId": a.ID, "resolvedBy": string(domain.ResolverPrincipal)})
+		if err != nil {
+			return err
+		}
+		return h.d.enqueue(ctx, a, domain.TriggerResolved, now)
 	}, transaction.Name("alert_resolve"))
 	switch {
 	case errors.Is(err, alertstore.ErrNotFound):

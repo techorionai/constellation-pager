@@ -279,8 +279,9 @@ func (s *Alerts) AddActivity(ctx context.Context, a domain.Activity) error {
 		return fmt.Errorf("write actor: %w", err)
 	}
 	_, err = clientpg.Conn(ctx, s.pool).Exec(ctx, `
-		INSERT INTO alert_activities (id, alert_id, kind, at, actor, occurrence_count) VALUES ($1, $2, $3, $4, $5, $6)`,
-		a.ID, a.AlertID, string(a.Kind), micro(a.At), actor, a.OccurrenceCount)
+		INSERT INTO alert_activities (id, alert_id, kind, at, actor, occurrence_count, notification_id, channel_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+		a.ID, a.AlertID, string(a.Kind), micro(a.At), actor, a.OccurrenceCount, nilIfEmpty(a.NotificationID), nilIfEmpty(a.ChannelID))
 	return wrap("add activity", alertstore.ErrUnavailable, err)
 }
 
@@ -361,7 +362,7 @@ func (s *Alerts) List(ctx context.Context, f alertstore.Filter, after *alertstor
 
 // ListActivities returns a page of activities, oldest first.
 func (s *Alerts) ListActivities(ctx context.Context, alertID string, after *alertstore.Cursor, limit int) ([]domain.Activity, error) {
-	const cols = `id::text, alert_id::text, kind, at, actor, occurrence_count`
+	const cols = `id::text, alert_id::text, kind, at, actor, occurrence_count, notification_id::text, channel_id::text`
 	var (
 		rows pgx.Rows
 		err  error
@@ -383,11 +384,19 @@ func (s *Alerts) ListActivities(ctx context.Context, alertID string, after *aler
 			a     domain.Activity
 			kind  string
 			actor []byte
+			nid   *string
+			cid   *string
 		)
-		if err := rows.Scan(&a.ID, &a.AlertID, &kind, &a.At, &actor, &a.OccurrenceCount); err != nil {
+		if err := rows.Scan(&a.ID, &a.AlertID, &kind, &a.At, &actor, &a.OccurrenceCount, &nid, &cid); err != nil {
 			return nil, wrap("scan activity", alertstore.ErrUnavailable, err)
 		}
 		a.Kind, a.At = domain.ActivityKind(kind), a.At.UTC()
+		if nid != nil {
+			a.NotificationID = *nid
+		}
+		if cid != nil {
+			a.ChannelID = *cid
+		}
 		if len(actor) > 0 {
 			var p principalJSON
 			if err := json.Unmarshal(actor, &p); err != nil {

@@ -64,6 +64,7 @@ linters:
             - errors
             - fmt
             - log/slog
+            - math/rand/v2
             - sort
             - strings
             - sync
@@ -117,6 +118,14 @@ linters:
               desc: An adapter must not import the composition root.
             - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
               desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/emailout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/webhookout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/secrets
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/urlcheck
+              desc: An adapter must not import another adapter.
         adapter-valkey:
           files:
             - "**/internal/adapters/valkey/**"
@@ -129,4 +138,96 @@ linters:
             - pkg: github.com/techorionai/constellation-pager/internal/services
               desc: An adapter must not import the composition root.
             - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/emailout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/webhookout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/secrets
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/urlcheck
+              desc: An adapter must not import another adapter.
+        adapter-emailout:
+          files:
+            - "**/internal/adapters/emailout/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/webhookout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/secrets
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/urlcheck
+              desc: An adapter must not import another adapter.
+        adapter-webhookout:
+          files:
+            - "**/internal/adapters/webhookout/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/emailout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/secrets
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/urlcheck
+              desc: An adapter must not import another adapter.
+        adapter-secrets:
+          files:
+            - "**/internal/adapters/secrets/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/emailout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/webhookout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/urlcheck
+              desc: An adapter must not import another adapter.
+        adapter-urlcheck:
+          files:
+            - "**/internal/adapters/urlcheck/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/techorionai/constellation-pager/internal/app
+              desc: An adapter must not import the application layer.
+            - pkg: github.com/techorionai/constellation-pager/internal/handlers
+              desc: An adapter must not import a handler.
+            - pkg: github.com/techorionai/constellation-pager/internal/services
+              desc: An adapter must not import the composition root.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/postgres
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/valkey
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/emailout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/webhookout
+              desc: An adapter must not import another adapter.
+            - pkg: github.com/techorionai/constellation-pager/internal/adapters/secrets
               desc: An adapter must not import another adapter.

@@ -4,6 +4,9 @@
 //
 //	pager               Start the server.
 //	pager healthcheck   Exit 0 if /readyz of the admin port is 200.
+//	pager rewrap-secrets [--batch-size N]
+//	                    Wrap the data key of each channel secret with the current
+//	                    master key.
 //	pager alert-sources import --name <name> --kind grafana [--token-file <path>]
 //	                    Create an alert source, or change its token, from a token
 //	                    in a file or on standard input.
@@ -41,6 +44,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "healthcheck":
 		return runHealthcheck(stdout, stderr)
+	case "rewrap-secrets":
+		return runRewrapSecrets(args[1:], stdout, stderr)
 	case "alert-sources":
 		return runAlertSources(args[1:], os.Stdin, stdout, stderr)
 	default:

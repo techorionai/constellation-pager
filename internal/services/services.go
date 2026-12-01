@@ -20,6 +20,7 @@ import (
 	"github.com/techorionai/constellation-platform-go/auth/introspect"
 	"github.com/techorionai/constellation-platform-go/auth/jwt"
 	"github.com/techorionai/constellation-platform-go/clientinfo"
+	"github.com/techorionai/constellation-platform-go/clients/email"
 	"github.com/techorionai/constellation-platform-go/clients/events"
 	"github.com/techorionai/constellation-platform-go/clients/identity"
 	clientpg "github.com/techorionai/constellation-platform-go/clients/postgres"
@@ -37,6 +38,8 @@ import (
 	"github.com/techorionai/constellation-platform-go/requestid"
 	"github.com/techorionai/constellation-platform-go/retention"
 	retentionpg "github.com/techorionai/constellation-platform-go/retention/postgres"
+	"github.com/techorionai/constellation-platform-go/secrets"
+	secretspg "github.com/techorionai/constellation-platform-go/secrets/postgres"
 	"github.com/techorionai/constellation-platform-go/streams"
 	streamsvk "github.com/techorionai/constellation-platform-go/streams/valkey"
 	txpg "github.com/techorionai/constellation-platform-go/transaction/postgres"
@@ -44,8 +47,12 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/techorionai/constellation-pager/api/openapi"
+	"github.com/techorionai/constellation-pager/internal/adapters/emailout"
 	"github.com/techorionai/constellation-pager/internal/adapters/postgres"
+	secretsadapter "github.com/techorionai/constellation-pager/internal/adapters/secrets"
+	urlcheckadapter "github.com/techorionai/constellation-pager/internal/adapters/urlcheck"
 	vkadapter "github.com/techorionai/constellation-pager/internal/adapters/valkey"
+	"github.com/techorionai/constellation-pager/internal/adapters/webhookout"
 	"github.com/techorionai/constellation-pager/internal/app/commands"
 	"github.com/techorionai/constellation-pager/internal/app/queries"
 	apperrors "github.com/techorionai/constellation-pager/internal/common/errors"
@@ -53,6 +60,7 @@ import (
 	"github.com/techorionai/constellation-pager/internal/domain"
 	httpapi "github.com/techorionai/constellation-pager/internal/handlers/http"
 	eventsworker "github.com/techorionai/constellation-pager/internal/handlers/worker/events"
+	"github.com/techorionai/constellation-pager/internal/handlers/worker/notify"
 	"github.com/techorionai/constellation-pager/migrations"
 )
 
@@ -133,6 +141,10 @@ type App struct {
 	// types.
 	stopPublishers context.CancelFunc
 	publisherWG    sync.WaitGroup
+
+	// webhookSender is the sender of the webhook output. The service closes its idle
+	// connections at the stop.
+	webhookSender *webhookout.Sender
 
 	// stopBackground stops the two relays, the retention runner, and the
 	// revocation listener.
@@ -220,6 +232,18 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	idc, err := identity.New(cfg.Identity, tokens, []string{"identity:manifest:publish"})
 	if err != nil {
 		return nil, fmt.Errorf("identity client: %w", err)
+	}
+	ring, err := secrets.NewKeyRing(cfg.Secrets)
+	if err != nil {
+		return nil, fmt.Errorf("secrets: %w", err)
+	}
+	policy, err := cfg.Webhooks.EgressPolicy()
+	if err != nil {
+		return nil, fmt.Errorf("%sWEBHOOKS__ALLOWED_CIDRS: %w", config.Prefix, err)
+	}
+	emailClient, err := email.New(cfg.Email.ClientConfig(), tokens, []string{"email:message:send"})
+	if err != nil {
+		return nil, fmt.Errorf("email client: %w", err)
 	}
 	manifestPublisher := manifest.NewPublisher(identity.NewManifestRegistry(idc), perms, manifest.WithLogger(log))
 	evc, err := events.New(cfg.Events, tokens, []string{"events:event_type:register"})
@@ -309,6 +333,9 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	}
 	alertStore := postgres.NewAlerts(a.db.Pool)
 	sourceStore := postgres.NewSources(a.db.Pool)
+	channelStore := postgres.NewChannels(a.db.Pool)
+	notificationStore := postgres.NewNotifications(a.db.Pool)
+	secretStore := secretsadapter.New(secrets.NewService(ring, secretspg.NewRepository(a.db.Pool)))
 	eventStore := postgres.NewEvents(a.db.Pool)
 	limiter, err := vkadapter.New(a.kv.Raw, a.kv.Keys.Key)
 	if err != nil {
@@ -317,7 +344,7 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	if err := a.startBackground(ctx, eventsRelay, auditRelay, apiVerifier); err != nil {
 		return nil, err
 	}
-	if a.gaugeReg, err = registerMetrics(alertStore, log); err != nil {
+	if a.gaugeReg, err = registerMetrics(alertStore, notificationStore, log); err != nil {
 		return nil, err
 	}
 
@@ -353,6 +380,7 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 			ClientID: cfg.Client.ID,
 		},
 		Store: alertStore, Events: eventWriter, NotifyEvents: eventsRelay.Notify,
+		Channels: channelStore, Notifications: notificationStore,
 	}
 	intake, err := commands.NewIntake(deps, limiter, cfg.Intake.ServiceRateLimitPerMinute)
 	if err != nil {
@@ -383,8 +411,51 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 	if err != nil {
 		return nil, err
 	}
+	notifyMetrics, err := commands.NewNotifyMetrics()
+	if err != nil {
+		return nil, err
+	}
+	notifyDeps := commands.NotifyDeps{
+		Base: deps.Base, Alerts: alertStore, Channels: channelStore, Notifications: notificationStore, Secrets: secretStore,
+		Events: eventWriter, NotifyEvents: eventsRelay.Notify, Metrics: notifyMetrics,
+	}
+	channelDeps := commands.ChannelDeps{NotifyDeps: notifyDeps, URLs: urlcheckadapter.New(policy, cfg.Webhooks.AllowInsecureHTTP)}
+	createChannel, err := commands.NewCreateChannel(channelDeps)
+	if err != nil {
+		return nil, err
+	}
+	updateChannel, err := commands.NewUpdateChannel(channelDeps)
+	if err != nil {
+		return nil, err
+	}
+	deleteChannel, err := commands.NewDeleteChannel(channelDeps)
+	if err != nil {
+		return nil, err
+	}
+	testChannel, err := commands.NewTestChannel(channelDeps)
+	if err != nil {
+		return nil, err
+	}
+	rotateChannel, err := commands.NewRotateChannelSecret(channelDeps)
+	if err != nil {
+		return nil, err
+	}
 	systemDeps := deps
 	systemDeps.Audit = systemAudit
+	a.webhookSender = webhookout.New(webhookout.Config{
+		Policy: policy, AllowHTTP: cfg.Webhooks.AllowInsecureHTTP, Timeout: cfg.Webhooks.Timeout, Now: o.clock,
+	})
+	systemNotify := notifyDeps
+	systemNotify.Audit = systemAudit
+	notifyWorker, err := commands.NewNotifyWorker(commands.NotifyWorkerDeps{
+		NotifyDeps: systemNotify,
+		Email:      emailout.New(emailClient, emailout.Config{From: cfg.Email.From, FromName: cfg.Email.FromName}),
+		Webhook:    a.webhookSender,
+		MaxAge:     cfg.Worker.MaxAge, Lease: cfg.NotifyLease(),
+	})
+	if err != nil {
+		return nil, err
+	}
 	grafanaIntake, err := commands.NewGrafanaIntake(systemDeps)
 	if err != nil {
 		return nil, err
@@ -414,6 +485,16 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		RotateSourceToken: decorators.ApplyTracing(decorators.ApplyLogging(rotateSource, "RotateSourceToken", observe...), "RotateSourceToken"),
 		GetSource:         decorators.ApplyTracing(decorators.ApplyLogging(queries.NewGetSource(sourceStore), "GetSource", observe...), "GetSource"),
 		ListSources:       decorators.ApplyTracing(decorators.ApplyLogging(queries.NewListSources(sourceStore), "ListSources", observe...), "ListSources"),
+
+		CreateChannel:       decorators.ApplyTracing(decorators.ApplyLogging(createChannel, "CreateChannel", observe...), "CreateChannel"),
+		UpdateChannel:       decorators.ApplyTracing(decorators.ApplyLogging(updateChannel, "UpdateChannel", observe...), "UpdateChannel"),
+		DeleteChannel:       decorators.ApplyTracing(decorators.ApplyLogging(deleteChannel, "DeleteChannel", observe...), "DeleteChannel"),
+		TestChannel:         decorators.ApplyTracing(decorators.ApplyLogging(testChannel, "TestChannel", observe...), "TestChannel"),
+		RotateChannelSecret: decorators.ApplyTracing(decorators.ApplyLogging(rotateChannel, "RotateChannelSecret", observe...), "RotateChannelSecret"),
+		GetChannel:          decorators.ApplyTracing(decorators.ApplyLogging(queries.NewGetChannel(channelStore), "GetChannel", observe...), "GetChannel"),
+		ListChannels:        decorators.ApplyTracing(decorators.ApplyLogging(queries.NewListChannels(channelStore), "ListChannels", observe...), "ListChannels"),
+		ListNotifications: decorators.ApplyTracing(
+			decorators.ApplyLogging(queries.NewListNotifications(notificationStore, channelStore, alertStore), "ListNotifications", observe...), "ListNotifications"),
 
 		IntakeLimits: intakeLimits,
 		VerifyIntakeToken: decorators.ApplyTracing(
@@ -450,6 +531,9 @@ func Start(ctx context.Context, cfg config.Config, opts ...Option) (_ *App, err 
 		IdleTimeout:       60 * time.Second,
 	}
 	if err := a.startEventConsumer(eventCmd, observe, o); err != nil {
+		return nil, err
+	}
+	if err := a.startNotifyWorker(notifyWorker, cfg, log); err != nil {
 		return nil, err
 	}
 	a.serve(a.pub, a.pubL, "public")
@@ -503,6 +587,9 @@ func (a *App) release(ctx context.Context) {
 			a.stopBackground()
 			a.backgroundWG.Wait()
 		}
+		if a.webhookSender != nil {
+			a.webhookSender.Close()
+		}
 		if a.gaugeReg != nil {
 			_ = a.gaugeReg.Unregister()
 		}
@@ -553,6 +640,15 @@ func RunMigrations(ctx context.Context, db *clientpg.Client) error {
 	if _, err := migrate.Run(ctx, migratepg.NewLocker(db.Pool, auditpg.MigrationsTable), auditMigrator,
 		migrate.Options{Name: auditpg.MigrationsTable}); err != nil {
 		return fmt.Errorf("run the audit outbox migrations: %w", err)
+	}
+	secretsMigrator, err := migratepg.NewMigrator(db.Pool, secretspg.Migrations(),
+		migratepg.MigratorOptions{MigrationsTable: secretspg.MigrationsTable})
+	if err != nil {
+		return fmt.Errorf("make the secrets migrator: %w", err)
+	}
+	if _, err := migrate.Run(ctx, migratepg.NewLocker(db.Pool, secretspg.MigrationsTable), secretsMigrator,
+		migrate.Options{Name: secretspg.MigrationsTable}); err != nil {
+		return fmt.Errorf("run the secrets migrations: %w", err)
 	}
 	migrator, err := migratepg.NewMigrator(db.Pool, migrations.Files, migratepg.MigratorOptions{})
 	if err != nil {
@@ -608,6 +704,7 @@ func (a *App) startBackground(ctx context.Context, eventsRelay, auditRelay *outb
 	if err != nil {
 		return fmt.Errorf("make the processed events purger: %w", err)
 	}
+	testPurger := postgres.NewTestPurger(a.db.Pool)
 	statePurger, err := retentionpg.NewTablePurger(a.db.Pool,
 		retentionpg.TableSpec{Table: "webhook_endpoint_states", TimeColumn: "updated_at", KeyColumn: "endpoint_id"})
 	if err != nil {
@@ -633,6 +730,12 @@ func (a *App) startBackground(ctx context.Context, eventsRelay, auditRelay *outb
 		{
 			Name: "processed_events", Config: r.ProcessedEvents, DefaultPeriod: config.DefaultProcessedEventsRetentionPeriod,
 			Purger: purgerSet{processedPurger, statePurger},
+		},
+		// A notification with an alert goes with its alert. A test notification has
+		// no alert, so it has a job of its own (plan 003 D14).
+		{
+			Name: "test_notifications", Config: r.TestNotifications, DefaultPeriod: config.DefaultTestNotificationsRetentionPeriod,
+			Purger: testPurger,
 		},
 	}
 	runner, err := retention.NewRunner(locker, jobs, retention.RunnerOptions{})
@@ -749,4 +852,61 @@ func ImportAlertSource(ctx context.Context, cfg config.Config, name string, kind
 		return "", err
 	}
 	return h.Execute(ctx, commands.ImportSource{Name: name, Kind: kind, Token: token})
+}
+
+// startNotifyWorker starts the worker that sends the notifications.
+func (a *App) startNotifyWorker(cmd *commands.NotifyWorker, cfg config.Config, log *slog.Logger) error {
+	w, err := notify.New(notify.Config{
+		Sender: cmd, Workers: cfg.Worker.Concurrency, Poll: notifyPollInterval,
+		StopWait: cfg.NotifyLease(), Log: log,
+	})
+	if err != nil {
+		return fmt.Errorf("make the notification worker: %w", err)
+	}
+	a.backgroundWG.Add(1)
+	go func() {
+		defer a.backgroundWG.Done()
+		w.Run(a.backgroundCtx)
+	}()
+	return nil
+}
+
+// notifyPollInterval is the time between two claims of due notifications.
+const notifyPollInterval = 500 * time.Millisecond
+
+// maxRewrapPasses bounds the passes of RewrapSecrets, so that a record that
+// changes at each pass cannot keep the command in a loop.
+const maxRewrapPasses = 1000
+
+// RewrapSecrets wraps the data key of each secret with the current master key. It
+// runs the rewrap again until no record has a conflict. The result is the sum of
+// all passes. A record that no key can open counts in Failed.
+func RewrapSecrets(ctx context.Context, cfg config.SecretsCLI, batchSize int) (secrets.RewrapResult, error) {
+	ring, err := secrets.NewKeyRing(cfg.Secrets)
+	if err != nil {
+		return secrets.RewrapResult{}, fmt.Errorf("secrets: %w", err)
+	}
+	db, err := clientpg.New(ctx, cfg.Database)
+	if err != nil {
+		return secrets.RewrapResult{}, fmt.Errorf("connect to PostgreSQL: %w", err)
+	}
+	defer db.Close()
+	if err := RunMigrations(ctx, db); err != nil {
+		return secrets.RewrapResult{}, err
+	}
+	svc := secrets.NewService(ring, secretspg.NewRepository(db.Pool))
+	var total secrets.RewrapResult
+	for range maxRewrapPasses {
+		res, err := svc.Rewrap(ctx, batchSize)
+		total.Rewrapped += res.Rewrapped
+		total.Failed = res.Failed
+		total.Conflicts += res.Conflicts
+		if err != nil {
+			return total, err
+		}
+		if res.Conflicts == 0 {
+			return total, nil
+		}
+	}
+	return total, fmt.Errorf("records still change after %d passes", maxRewrapPasses)
 }

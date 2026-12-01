@@ -14,13 +14,16 @@ import (
 	"github.com/techorionai/constellation-platform-go/auth/introspect"
 	"github.com/techorionai/constellation-platform-go/auth/jwt"
 	"github.com/techorionai/constellation-platform-go/clientinfo"
+	"github.com/techorionai/constellation-platform-go/clients/email"
 	"github.com/techorionai/constellation-platform-go/clients/events"
 	"github.com/techorionai/constellation-platform-go/clients/identity"
 	clientpg "github.com/techorionai/constellation-platform-go/clients/postgres"
 	clientvk "github.com/techorionai/constellation-platform-go/clients/valkey"
 	platformconfig "github.com/techorionai/constellation-platform-go/config"
+	"github.com/techorionai/constellation-platform-go/egress"
 	"github.com/techorionai/constellation-platform-go/health"
 	"github.com/techorionai/constellation-platform-go/retention"
+	"github.com/techorionai/constellation-platform-go/secrets"
 )
 
 // Prefix is the prefix of all environment variables of the service.
@@ -33,9 +36,10 @@ const Audience = "pager"
 // Limits of the pool, of the refused limit, of the intake limit, and of the
 // introspection cache.
 const (
-	// MinMaxConns is the smallest pool size. The migrations take 2
-	// connections, the two relays take 1 each, each retention tick takes 2, and
-	// the event consumer takes 1.
+	// MinMaxConns is the pool size without the notification workers. The
+	// migrations take 2 connections, the two relays take 1 each, each retention
+	// tick takes 2, and the event consumer takes 1. The pool must also have one
+	// connection for each notification worker (plan 003).
 	MinMaxConns = 10
 	// MaxRefusedLimitPerMinute is the largest refused limit.
 	MaxRefusedLimitPerMinute = 10000
@@ -69,6 +73,24 @@ const (
 	// DefaultProcessedEventsRetentionPeriod is the default period of the rows
 	// that find a duplicate event. It is more than the 3 days of the event stream.
 	DefaultProcessedEventsRetentionPeriod = 168 * time.Hour
+	// DefaultTestNotificationsRetentionPeriod is the default period of a test
+	// notification (plan 003 D14).
+	DefaultTestNotificationsRetentionPeriod = 168 * time.Hour
+)
+
+// Limits of the outputs (plan 003).
+const (
+	MinWebhookTimeout = time.Second
+	MaxWebhookTimeout = 60 * time.Second
+	MinEmailTimeout   = time.Second
+	MaxEmailTimeout   = 60 * time.Second
+	MinWorkers        = 1
+	MaxWorkers        = 64
+	MinMaxAge         = time.Minute
+	MaxMaxAge         = 24 * time.Hour
+	// LeaseMargin is added to the longest time limit of a send to make the lease
+	// of a notification.
+	LeaseMargin = 30 * time.Second
 )
 
 // HTTP is the config of the public listener.
@@ -100,6 +122,80 @@ type Retention struct {
 	// ProcessedEvents is the job that deletes the rows of processed events and the
 	// rows of the endpoint states.
 	ProcessedEvents retention.Config `envPrefix:"PROCESSED_EVENTS__"`
+	// TestNotifications is the job that deletes the old test notifications.
+	TestNotifications retention.Config `envPrefix:"TEST_NOTIFICATIONS__"`
+}
+
+// Email is the config of the email output. The URL and the sender address are
+// always required (plan 003 D2).
+type Email struct {
+	// URL is the base URL of the email service.
+	URL string `env:"URL"`
+	// Timeout is the time limit of one request to the email service.
+	Timeout time.Duration `env:"TIMEOUT" envDefault:"10s"`
+	// AllowInsecureHTTP lets URL use http. Use it for local tests only.
+	AllowInsecureHTTP bool `env:"ALLOW_INSECURE_HTTP" envDefault:"false"`
+	// From is the sender address. A sender rule of the app pager must allow it.
+	From string `env:"FROM"`
+	// FromName is the display name of the sender.
+	FromName string `env:"FROM_NAME" envDefault:"Constellation Pager"`
+}
+
+// ClientConfig returns the config of the email client.
+func (e Email) ClientConfig() email.Config {
+	return email.Config{URL: e.URL, Timeout: e.Timeout, AllowInsecureHTTP: e.AllowInsecureHTTP}
+}
+
+// Webhooks is the config of the webhook output.
+type Webhooks struct {
+	// AllowPrivateTargets lets a channel point to the private ranges.
+	AllowPrivateTargets bool `env:"ALLOW_PRIVATE_TARGETS" envDefault:"false"`
+	// AllowedCIDRs is a comma list of CIDR prefixes that the address rules accept,
+	// if they are loopback, link-local, or private.
+	AllowedCIDRs string `env:"ALLOWED_CIDRS"`
+	// AllowInsecureHTTP lets a channel have an http URL.
+	AllowInsecureHTTP bool `env:"ALLOW_INSECURE_HTTP" envDefault:"false"`
+	// Timeout is the time limit of one send.
+	Timeout time.Duration `env:"TIMEOUT" envDefault:"10s"`
+}
+
+// Prefixes parses AllowedCIDRs.
+func (w Webhooks) Prefixes() ([]netip.Prefix, error) {
+	raw := strings.TrimSpace(w.AllowedCIDRs)
+	if raw == "" {
+		return nil, nil
+	}
+	var out []netip.Prefix
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(item)
+		if err != nil {
+			return nil, fmt.Errorf("%q is not a CIDR prefix", item)
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
+}
+
+// EgressPolicy returns the address policy of the webhook output.
+func (w Webhooks) EgressPolicy() (egress.Policy, error) {
+	allowed, err := w.Prefixes()
+	if err != nil {
+		return egress.Policy{}, err
+	}
+	return egress.Policy{AllowPrivate: w.AllowPrivateTargets, Allowed: allowed}, nil
+}
+
+// Worker is the config of the notification worker.
+type Worker struct {
+	// Concurrency is the largest number of sends that run at the same time in one
+	// instance.
+	Concurrency int `env:"CONCURRENCY" envDefault:"4"`
+	// MaxAge is the age after which a notification stops its retries.
+	MaxAge time.Duration `env:"MAX_AGE" envDefault:"2h"`
 }
 
 // Audit is the config of the audit entries.
@@ -207,6 +303,16 @@ type Config struct {
 	Audit     Audit             `envPrefix:"AUDIT__"`
 	Intake    Intake            `envPrefix:"INTAKE__"`
 	Retention Retention         `envPrefix:"RETENTION__"`
+	Email     Email             `envPrefix:"EMAIL__"`
+	Secrets   secrets.Config    `envPrefix:"SECRETS__"`
+	Webhooks  Webhooks          `envPrefix:"WEBHOOKS__"`
+	Worker    Worker            `envPrefix:"WORKER__"`
+}
+
+// NotifyLease returns the lease of a notification claim: the longest time limit
+// of a send plus 30 seconds.
+func (c Config) NotifyLease() time.Duration {
+	return max(c.Email.Timeout, c.Webhooks.Timeout) + LeaseMargin
 }
 
 // Load reads the environment and checks the values.
@@ -227,9 +333,10 @@ func (c Config) Validate() error {
 	if _, err := c.HTTP.TrustedProxyPrefixes(); err != nil {
 		errs = append(errs, fmt.Errorf("%sHTTP__TRUSTED_PROXIES: %w", Prefix, err))
 	}
-	if c.Database.MaxConns < MinMaxConns {
-		errs = append(errs, fmt.Errorf("%sDATABASE__MAX_CONNS: must be %d or more", Prefix, MinMaxConns))
+	if need := int32(MinMaxConns + c.Worker.Concurrency); c.Database.MaxConns < need { //nolint:gosec // The concurrency is small.
+		errs = append(errs, fmt.Errorf("%sDATABASE__MAX_CONNS: must be %d (10 plus the number of workers) or more", Prefix, need))
 	}
+	errs = append(errs, c.validateOutputs()...)
 	if c.Audit.RefusedLimitPerMinute < 1 || c.Audit.RefusedLimitPerMinute > MaxRefusedLimitPerMinute {
 		errs = append(errs, fmt.Errorf("%sAUDIT__REFUSED_LIMIT_PER_MINUTE: must be from 1 to %d", Prefix, MaxRefusedLimitPerMinute))
 	}
@@ -258,10 +365,56 @@ func (c Config) Validate() error {
 		{"AUDIT_STREAM", c.Retention.AuditStream},
 		{"ALERTS", c.Retention.Alerts},
 		{"PROCESSED_EVENTS", c.Retention.ProcessedEvents},
+		{"TEST_NOTIFICATIONS", c.Retention.TestNotifications},
 	} {
 		if err := j.cfg.Validate(); err != nil {
 			errs = append(errs, fmt.Errorf("%sRETENTION__%s__*: %w", Prefix, j.name, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateOutputs checks the config of the email output, the webhook output, and
+// the worker. Each error names the variable.
+func (c Config) validateOutputs() []error {
+	var errs []error
+	if strings.TrimSpace(c.Email.URL) == "" {
+		errs = append(errs, fmt.Errorf("%sEMAIL__URL: is required", Prefix))
+	}
+	if strings.TrimSpace(c.Email.From) == "" {
+		errs = append(errs, fmt.Errorf("%sEMAIL__FROM: is required", Prefix))
+	}
+	if t := c.Email.Timeout; t < MinEmailTimeout || t > MaxEmailTimeout {
+		errs = append(errs, fmt.Errorf("%sEMAIL__TIMEOUT: must be from %s to %s", Prefix, MinEmailTimeout, MaxEmailTimeout))
+	}
+	if t := c.Webhooks.Timeout; t < MinWebhookTimeout || t > MaxWebhookTimeout {
+		errs = append(errs, fmt.Errorf("%sWEBHOOKS__TIMEOUT: must be from %s to %s", Prefix, MinWebhookTimeout, MaxWebhookTimeout))
+	}
+	if _, err := c.Webhooks.Prefixes(); err != nil {
+		errs = append(errs, fmt.Errorf("%sWEBHOOKS__ALLOWED_CIDRS: %w", Prefix, err))
+	}
+	if n := c.Worker.Concurrency; n < MinWorkers || n > MaxWorkers {
+		errs = append(errs, fmt.Errorf("%sWORKER__CONCURRENCY: must be from %d to %d", Prefix, MinWorkers, MaxWorkers))
+	}
+	if a := c.Worker.MaxAge; a < MinMaxAge || a > MaxMaxAge {
+		errs = append(errs, fmt.Errorf("%sWORKER__MAX_AGE: must be from %s to %s", Prefix, MinMaxAge, MaxMaxAge))
+	}
+	return errs
+}
+
+// SecretsCLI is the config of the subcommand rewrap-secrets. It needs the
+// database and the master keys only.
+type SecretsCLI struct {
+	LogLevel slog.Level      `env:"LOG_LEVEL" envDefault:"INFO"`
+	Database clientpg.Config `envPrefix:"DATABASE__"`
+	Secrets  secrets.Config  `envPrefix:"SECRETS__"`
+}
+
+// LoadSecretsCLI reads the environment for the subcommand.
+func LoadSecretsCLI() (SecretsCLI, error) {
+	var cfg SecretsCLI
+	if err := platformconfig.Load(Prefix, &cfg); err != nil {
+		return SecretsCLI{}, err
+	}
+	return cfg, nil
 }
