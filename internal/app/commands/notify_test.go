@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -296,7 +297,7 @@ func (nf *notifyFixture) notifyDeps() commands.NotifyDeps {
 func (nf *notifyFixture) channelDeps() commands.ChannelDeps {
 	return commands.ChannelDeps{
 		NotifyDeps: nf.notifyDeps(), URLs: urlRule{},
-		NewSecret: func() string { nf.secretSeq++; return "whsec_secret" + string(rune('0'+nf.secretSeq)) },
+		NewSecret: func() string { nf.secretSeq++; return "whsec_secret" + strconv.Itoa(nf.secretSeq) },
 	}
 }
 
@@ -516,7 +517,7 @@ func isStatus(err error, status int, code string) bool {
 func (nf *notifyFixture) worker(t *testing.T, email, webhook *fakeSender, maxAge time.Duration) *commands.NotifyWorker {
 	t.Helper()
 	d := nf.notifyDeps()
-	d.Base.Now = func() time.Time { return nf.clock }
+	d.Now = func() time.Time { return nf.clock }
 	w, err := commands.NewNotifyWorker(commands.NotifyWorkerDeps{
 		NotifyDeps: d, Email: email, Webhook: webhook, MaxAge: maxAge, Lease: time.Minute, Rand: func() float64 { return 0.5 },
 	})
