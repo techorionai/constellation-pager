@@ -45,7 +45,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "healthcheck":
 		return runHealthcheck(stdout, stderr)
 	case "rewrap-secrets":
-		return runRewrapSecrets(args[1:], stdout, stderr)
+		return runRewrapSecrets(args[1:], stdout, stderr, rewrapFromEnv)
 	case "alert-sources":
 		return runAlertSources(args[1:], os.Stdin, stdout, stderr)
 	default:

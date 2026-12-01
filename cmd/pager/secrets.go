@@ -8,6 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/techorionai/constellation-platform-go/secrets"
+
 	"github.com/techorionai/constellation-pager/internal/config"
 	"github.com/techorionai/constellation-pager/internal/services"
 )
@@ -15,10 +17,22 @@ import (
 // defaultRewrapBatch is the default batch size of rewrap-secrets.
 const defaultRewrapBatch = 100
 
+// rewrapFunc runs the rewrap. The tests replace it.
+type rewrapFunc func(ctx context.Context, batchSize int) (secrets.RewrapResult, error)
+
+// rewrapFromEnv loads the config of the CLI and runs the rewrap.
+func rewrapFromEnv(ctx context.Context, batchSize int) (secrets.RewrapResult, error) {
+	cfg, err := config.LoadSecretsCLI()
+	if err != nil {
+		return secrets.RewrapResult{}, fmt.Errorf("config error: %w", err)
+	}
+	return services.RewrapSecrets(ctx, cfg, batchSize)
+}
+
 // runRewrapSecrets runs the command "rewrap-secrets". It wraps the data key of
 // each secret with the current master key, and prints the counts. It returns 1
 // if a record failed. The output never has a secret or a key.
-func runRewrapSecrets(args []string, stdout, stderr io.Writer) int {
+func runRewrapSecrets(args []string, stdout, stderr io.Writer, rewrap rewrapFunc) int {
 	fs := flag.NewFlagSet("rewrap-secrets", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	batch := fs.Int("batch-size", defaultRewrapBatch, "number of records in one batch (1 to 1000)")
@@ -29,14 +43,9 @@ func runRewrapSecrets(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintln(stderr, "usage: pager rewrap-secrets [--batch-size N] (N is from 1 to 1000)")
 		return 2
 	}
-	cfg, err := config.LoadSecretsCLI()
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "config error: %v\n", err)
-		return 1
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	res, err := services.RewrapSecrets(ctx, cfg, *batch)
+	res, err := rewrap(ctx, *batch)
 	_, _ = fmt.Fprintf(stdout, "rewrapped=%d conflicts=%d failed=%d\n", res.Rewrapped, res.Conflicts, res.Failed)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "rewrap-secrets failed: %v\n", err)

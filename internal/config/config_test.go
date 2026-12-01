@@ -23,6 +23,10 @@ func setRequired(t *testing.T) {
 	t.Setenv("PAGER_IDENTITY__URL", "https://id.example.com")
 	t.Setenv("PAGER_EVENTS__URL", "https://events.example.com")
 	t.Setenv("PAGER_DATABASE__MAX_CONNS", "14")
+	t.Setenv("PAGER_EMAIL__URL", "https://email.example.com")
+	t.Setenv("PAGER_EMAIL__FROM", "pager@example.com")
+	t.Setenv("PAGER_SECRETS__MASTER_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
+	t.Setenv("PAGER_SECRETS__MASTER_KEY_ID", "test")
 }
 
 // U5 and U10 (plan 002): a bad value gives an error that names the variable. The audience is the
@@ -92,5 +96,58 @@ func TestMissingVariable(t *testing.T) {
 	_, err := config.Load()
 	if err == nil || !strings.Contains(err.Error(), "AUTH__ISSUER") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+// U12 (plan 003): the checks of the outputs. Each error names the variable. The
+// lease is the longest time limit of a send plus 30 seconds.
+func TestU12_OutputConfig(t *testing.T) {
+	cases := []struct {
+		name, value, want string
+		unset             bool
+	}{
+		{"PAGER_DATABASE__MAX_CONNS", "10", "DATABASE__MAX_CONNS", false},
+		{"PAGER_EMAIL__URL", "", "EMAIL__URL", true},
+		{"PAGER_EMAIL__FROM", "", "EMAIL__FROM", true},
+		{"PAGER_WEBHOOKS__TIMEOUT", "0s", "WEBHOOKS__TIMEOUT", false},
+		{"PAGER_WEBHOOKS__TIMEOUT", "61s", "WEBHOOKS__TIMEOUT", false},
+		{"PAGER_WEBHOOKS__ALLOWED_CIDRS", "nope", "WEBHOOKS__ALLOWED_CIDRS", false},
+		{"PAGER_WORKER__CONCURRENCY", "0", "WORKER__CONCURRENCY", false},
+		{"PAGER_WORKER__MAX_AGE", "10s", "WORKER__MAX_AGE", false},
+		{"PAGER_RETENTION__TEST_NOTIFICATIONS__INTERVAL", "10s", "RETENTION__TEST_NOTIFICATIONS__*", false},
+		{"PAGER_SECRETS__MASTER_KEY_ID", "", "SECRETS__MASTER_KEY_ID", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
+			setRequired(t)
+			if tc.unset {
+				if err := os.Unsetenv(tc.name); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				t.Setenv(tc.name, tc.value)
+			}
+			_, err := config.Load()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("error = %v, want the variable %s", err, tc.want)
+			}
+		})
+	}
+
+	setRequired(t)
+	t.Setenv("PAGER_DATABASE__MAX_CONNS", "14")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Worker.Concurrency != 4 || cfg.Worker.MaxAge != 2*time.Hour || cfg.Webhooks.Timeout != 10*time.Second || cfg.Email.FromName != "Constellation Pager" {
+		t.Fatalf("defaults = %+v %+v %+v", cfg.Worker, cfg.Webhooks, cfg.Email)
+	}
+	if cfg.Webhooks.AllowPrivateTargets || cfg.Webhooks.AllowInsecureHTTP || cfg.Webhooks.AllowedCIDRs != "" {
+		t.Fatal("the address rules are not strict by default")
+	}
+	cfg.Email.Timeout, cfg.Webhooks.Timeout = 30*time.Second, 10*time.Second
+	if got := cfg.NotifyLease(); got != 60*time.Second {
+		t.Fatalf("lease = %s, want 60s", got)
 	}
 }
