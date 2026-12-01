@@ -5,6 +5,7 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -529,6 +530,7 @@ func TestI8_Gone(t *testing.T) {
 		t.Fatalf("audit entries = %+v", disable)
 	}
 	// An admin enables the channel again and clears the reason.
+	got = channelJSON{}
 	resp = holder.Do(t, http.MethodPatch, channelsPath+"/"+ch.ID, adminToken(t), jsonBody(t, map[string]any{"enabled": true}))
 	resp.JSON(t, &got)
 	if resp.Status != http.StatusOK || !got.Enabled || got.DisabledReason != "" {
@@ -705,6 +707,8 @@ func TestI14_ShutdownDuringSend(t *testing.T) {
 	var hits atomic.Int32
 	started := make(chan struct{}, 4)
 	rec := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The server sees a closed connection only after it has read the body.
+		_, _ = io.Copy(io.Discard, r.Body)
 		hits.Add(1)
 		if block.Load() {
 			started <- struct{}{}
@@ -713,7 +717,10 @@ func TestI14_ShutdownDuringSend(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
-	defer rec.Close()
+	defer func() {
+		rec.CloseClientConnections()
+		rec.Close()
+	}()
 	first := env.Start(t)
 	first.WaitReady(t)
 	ch := webhookChannel(t, first, "slow", "slack", rec.URL+"/slow").Channel
