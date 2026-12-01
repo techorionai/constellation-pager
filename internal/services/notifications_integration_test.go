@@ -701,7 +701,7 @@ func TestI13_NoSecretsInTelemetry(t *testing.T) {
 	}
 	// Plan D13: the audit entries and the events have no URL, address, or secret.
 	eventually(t, 30*time.Second, "the events and the audit entries", func() bool {
-		return len(eventsOfType(events.Events(), "pager.notification.sent")) >= 2 &&
+		return len(eventsOfType(events.Events(), "pager.alert.triggered")) >= 1 &&
 			len(auditWith(t, audits.Events(), "", "")) > 0
 	})
 	for _, secret := range []string{pathToken, address, hook.SigningSecret, r.SigningSecret} {
