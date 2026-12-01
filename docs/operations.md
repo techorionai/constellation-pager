@@ -57,3 +57,26 @@ A delete keeps the alerts of the source. Grafana cannot resolve them after the d
 | `constellation.pager.events.consumed` | Events of the events service that the pager handled. |
 
 A refused request writes a log record with the text `an intake request was refused`, the reason, and the client IP address. It has no token.
+
+## Rotate the master key of the secrets store
+
+The secrets store keeps the webhook URLs and the signing secrets of the channels with envelope encryption. To change the master key:
+
+1. Set `PAGER_SECRETS__MASTER_KEY_FILE` and `PAGER_SECRETS__MASTER_KEY_ID` to the new key. Put the old key and its ID in `PAGER_SECRETS__PREVIOUS_KEYS_FILE` (`<id>:<base64>`).
+2. Restart the service.
+3. Run the command. It wraps the data key of each secret with the new master key and prints the counts. It needs the database and the master keys only. The output has no secret and no key.
+
+   ```sh
+   pager rewrap-secrets [--batch-size N]
+   ```
+
+   `N` is from 1 to 1000. The default is 100. The command exits with 1 if a record cannot be opened with any key. Then do not delete the old key.
+4. When the counts show no failed record, delete the old key from `PAGER_SECRETS__PREVIOUS_KEYS_FILE`.
+
+## Check the outputs
+
+1. Call `NotificationChannels_test` for a channel.
+2. Read `NotificationChannels_listNotifications` for the channel. A `sent` notification means that the receiver accepted the request. A `failed` notification has `failureCode` and `lastErrorKind`.
+3. If the kind is `sender_not_allowed`, make a sender rule of the app `pager` for `PAGER_EMAIL__FROM` in the email service.
+4. If the kind is `address_refused` or `url_refused`, check `PAGER_WEBHOOKS__*`.
+5. The metric `constellation.pager.notifications` with the result `failed` shows the failed pages. The gauge `constellation.pager.notifications.due` shows the notifications that wait for a send.

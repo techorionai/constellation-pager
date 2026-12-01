@@ -12,6 +12,11 @@ The streams are `events.stream:pager`. The subject of each event is `alerts/<ale
 | `pager.alert.acknowledged` | A principal acknowledged an alert. | `alertId` |
 | `pager.alert.resolved` | The origin or a principal resolved an alert. | `alertId`, `resolvedBy` (`origin` or `principal`) |
 
+| `pager.notification.failed` | A notification failed for good. | `notificationId`, `alertId` (not for a test), `channelId`, `failureCode` |
+| `pager.notification_channel.disabled` | The service disabled a channel because the receiver answered 410. | `channelId`, `reason` (`gone`) |
+
+The subject of a notification event is `notifications/<notification id>`. The subject of a channel event is `notification-channels/<channel id>`. No event has a URL or an address. An admin disable writes no event.
+
 A grouped trigger writes no event. A request that changes nothing writes no event.
 
 ## Audit entries
@@ -31,8 +36,15 @@ The stream is `audit.stream:pager`.
 | `pager:alert_source:delete` | `alert_source` and the source ID | `success` | An admin deleted a source. |
 | `pager:alert_source:rotate_token` | `alert_source` and the source ID | `success` | A rotation or the import command changed the token. The details have `gracePeriodSeconds`. |
 | `pager:alert_source:*` | `alert_source` | `denied` or `invalid` | A principal with no scope on an alert source route, or a request that is not valid. |
+| `pager:notification_channel:create` | `notification_channel` and the channel ID | `success` | An admin made a channel. |
+| `pager:notification_channel:update` | `notification_channel` and the channel ID | `success` | An update changed a channel. The details have the names of the changed fields. |
+| `pager:notification_channel:delete` | `notification_channel` and the channel ID | `success` | An admin deleted a channel. The details have the number of notifications that failed. |
+| `pager:notification_channel:test` | `notification_channel` and the channel ID | `success` | An admin queued a test notification. |
+| `pager:notification_channel:rotate_secret` | `notification_channel` and the channel ID | `success` | An admin made a new signing secret. |
+| `pager:notification_channel:disable` | `notification_channel` and the channel ID | `success` | The service disabled a channel after a 410. The actor is `system` and the reason is `gone`. |
+| `pager:notification_channel:*` | `notification_channel` | `denied` or `invalid` | A principal with no scope on a channel route, or a request that is not valid. |
 
-The details of an alert entry have `originKind`, `dedupKey`, and `severity`. An entry of the Grafana intake also has `sourceId` and `token` (`current` or `previous`). An entry of an alert from an event also has `eventSource` and `eventId`. The details of a source entry have the `name` of the source. No source entry has a token or the hash of a token. No entry has the summary, the details, or a label value, because they can have personal data or host names. A refused request writes an entry with the code of the refusal in the details.
+The details of an alert entry have `originKind`, `dedupKey`, and `severity`. An entry of the Grafana intake also has `sourceId` and `token` (`current` or `previous`). An entry of an alert from an event also has `eventSource` and `eventId`. The details of a source entry have the `name` of the source. No source entry has a token or the hash of a token. No entry has the summary, the details, or a label value, because they can have personal data or host names. A refused request writes an entry with the code of the refusal in the details. A channel entry has the `channelId`, the `name`, the `kind`, and the `format`. No channel entry has a URL, an address, or a secret.
 
 An entry has the actor of the request. A change with no principal has an actor of its own:
 
@@ -40,6 +52,7 @@ An entry has the actor of the request. A change with no principal has an actor o
 | ------ | ----- |
 | An alert from the Grafana intake | `system` |
 | An alert from an event of the events service | `system` |
+| The automatic disable of a channel after a 410 | `system` |
 | The import command `alert-sources import` | `operator` |
 | An event that the pager writes | The service (the client ID of the service) |
 
@@ -69,3 +82,7 @@ The consumer is safe for a repeat and for a change of order:
 - The table `webhook_endpoint_states` keeps the time of the last event of each endpoint. An event with an older time changes no alert. An event with the same time as the last event changes the alert, and the event that the consumer handles last wins. An event with no time or with a time that is not valid has the outcome `invalid` and changes no state. Thus a late `disabled` event does not open an alert for an endpoint that is enabled.
 
 The metric `constellation.pager.events.consumed` has the attributes `type` and `outcome`. The outcomes are `created`, `grouped`, `resolved`, `ignored`, `duplicate`, `stale`, `skipped`, and `invalid`. The type is `other` for a type that the pager does not use.
+
+## Activities of the notifications
+
+The sends of notifications add 2 kinds of activity to the history of an alert: `notification_sent` and `notification_failed`. Each has `notificationId`, `channelId`, and the `occurrenceCount` of the alert at that time. Each has no `actor`, because the service sends with no principal. A test notification has no alert, so it has no activity.

@@ -10,13 +10,16 @@ This release has:
 - the alert sources with their intake tokens,
 - the Grafana intake (`POST /v1/intake/grafana`),
 - alerts from the events of a webhook endpoint that the events service disabled,
-- the command `pager alert-sources import`.
+- the notification channels: email through the email service and webhooks for Slack, Microsoft Teams, Discord, and other receivers,
+- the notification queue with retries and the notification log,
+- the commands `pager alert-sources import` and `pager rewrap-secrets`.
 
 ## Documents
 
 - [Architecture](docs/architecture.md)
 - [Configuration](docs/configuration.md)
 - [API](docs/api.md)
+- [Outputs](docs/outputs.md)
 - [Grafana](docs/grafana.md)
 - [Events and audit](docs/events-and-audit.md)
 - [Operations](docs/operations.md)

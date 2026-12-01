@@ -11,8 +11,12 @@ The pager service follows the hexagonal layout of the platform. Each layer has a
 | `internal/domain` | The alert, the origin, the transitions, the checks of the intake, the alert source and its token, the Grafana mapping, and the event mapping. It imports the standard library only. |
 | `internal/ports/alertstore`, `internal/ports/sourcestore`, `internal/ports/eventstore`, `internal/ports/ratelimit` | The store ports and the rate limit port. |
 | `internal/app/commands`, `internal/app/queries` | The use cases: intake, Grafana intake, acknowledge, resolve, alert sources, token check, events, import, get, list, activities, and page tokens. |
-| `internal/adapters/postgres` | The stores of alerts, alert sources, processed events, and endpoint states. |
+| `internal/adapters/postgres` | The stores of alerts, alert sources, notification channels, notifications, processed events, and endpoint states. |
 | `internal/adapters/valkey` | The rate limit counter. |
+| `internal/adapters/emailout` | The email output. It uses the email client of `platform-go`. |
+| `internal/adapters/webhookout` | The webhook output. It uses `egress` and `webhook` of `platform-go`. |
+| `internal/adapters/secrets` | The secrets of the channels (the webhook URL and the signing secrets). |
+| `internal/adapters/urlcheck` | The check of a webhook URL with the address rules. |
 | `internal/handlers/http` | The REST server, the scope table, the token check, the alert source handlers, and the Grafana intake. |
 | `internal/handlers/worker/events` | The consumer handler of the stream of the events service. |
 | `internal/services` | The composition root. |
