@@ -20,6 +20,14 @@
     {
       "key": "pager:source:write",
       "description": "Create, change, and delete alert sources, and rotate their tokens."
+    },
+    {
+      "key": "pager:channel:read",
+      "description": "List and read notification channels and their notifications. The channels have email addresses."
+    },
+    {
+      "key": "pager:channel:write",
+      "description": "Create, change, delete, and test notification channels, and rotate their signing secrets."
     }
   ],
   "defaultRoles": [
@@ -38,8 +46,12 @@
     {
       "key": "viewer",
       "name": "Viewer",
-      "description": "Role that can read alerts and alert sources.",
-      "permissions": ["pager:alert:read", "pager:source:read"]
+      "description": "Role that can read alerts, alert sources, and notification channels.",
+      "permissions": [
+        "pager:alert:read",
+        "pager:source:read",
+        "pager:channel:read"
+      ]
     },
     {
       "key": "admin",
@@ -50,7 +62,9 @@
         "pager:alert:read",
         "pager:alert:manage",
         "pager:source:read",
-        "pager:source:write"
+        "pager:source:write",
+        "pager:channel:read",
+        "pager:channel:write"
       ]
     }
   ]

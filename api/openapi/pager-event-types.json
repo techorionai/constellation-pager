@@ -149,6 +149,113 @@
       },
       "description": "The origin or a principal resolved an alert.",
       "type": "pager.alert.resolved"
+    },
+    {
+      "dataSchema": {
+        "$defs": {
+          "EventNotificationFailureCode": {
+            "anyOf": [
+              {
+                "const": "permanent_rejection",
+                "type": "string"
+              },
+              {
+                "const": "attempts_exhausted",
+                "type": "string"
+              },
+              {
+                "const": "channel_gone",
+                "type": "string"
+              },
+              {
+                "const": "channel_deleted",
+                "type": "string"
+              }
+            ],
+            "description": "Why a notification failed, in an event. The API model `NotificationFailureCode` in `services/pager/models/notification.tsp` has the same values. Change them together."
+          },
+          "EventResourceId": {
+            "description": "A UUID in lowercase text form. The pattern is RE2 syntax.",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Data of the event `pager.notification.failed`. A notification failed for good. It has no URL and no address. A reader gets the details with the notification log.",
+        "properties": {
+          "alertId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the alert. Not present for a test notification."
+          },
+          "channelId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the channel."
+          },
+          "failureCode": {
+            "$ref": "#/$defs/EventNotificationFailureCode",
+            "description": "Why the notification failed."
+          },
+          "notificationId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the notification."
+          }
+        },
+        "required": [
+          "notificationId",
+          "channelId",
+          "failureCode"
+        ],
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": {}
+        }
+      },
+      "description": "A notification failed for good.",
+      "type": "pager.notification.failed"
+    },
+    {
+      "dataSchema": {
+        "$defs": {
+          "EventChannelDisabledReason": {
+            "anyOf": [
+              {
+                "const": "gone",
+                "type": "string"
+              }
+            ],
+            "description": "Why a channel is disabled, in an event. The service writes only `gone`. An admin disable writes no event."
+          },
+          "EventResourceId": {
+            "description": "A UUID in lowercase text form. The pattern is RE2 syntax.",
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "description": "Data of the event `pager.notification_channel.disabled`. The service disabled a channel because the receiver answered with 410. It has no URL and no address. The service also writes an audit entry with the action `pager:notification_channel:disable`, the actor `system`, the ID of the channel, and the reason `gone`.",
+        "properties": {
+          "channelId": {
+            "$ref": "#/$defs/EventResourceId",
+            "description": "ID of the channel."
+          },
+          "reason": {
+            "$ref": "#/$defs/EventChannelDisabledReason",
+            "description": "Why the channel is disabled."
+          }
+        },
+        "required": [
+          "channelId",
+          "reason"
+        ],
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": {}
+        }
+      },
+      "description": "The service disabled a notification channel because the receiver is gone.",
+      "type": "pager.notification_channel.disabled"
     }
   ],
   "source": "/pager"

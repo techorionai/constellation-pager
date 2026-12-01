@@ -21,15 +21,21 @@ import (
 
 // Defines values for AlertActivityKind.
 const (
-	AlertActivityKindAcknowledged AlertActivityKind = "acknowledged"
-	AlertActivityKindResolved     AlertActivityKind = "resolved"
-	AlertActivityKindTriggered    AlertActivityKind = "triggered"
+	AlertActivityKindAcknowledged       AlertActivityKind = "acknowledged"
+	AlertActivityKindNotificationFailed AlertActivityKind = "notification_failed"
+	AlertActivityKindNotificationSent   AlertActivityKind = "notification_sent"
+	AlertActivityKindResolved           AlertActivityKind = "resolved"
+	AlertActivityKindTriggered          AlertActivityKind = "triggered"
 )
 
 // Valid indicates whether the value is a known member of the AlertActivityKind enum.
 func (e AlertActivityKind) Valid() bool {
 	switch e {
 	case AlertActivityKindAcknowledged:
+		return true
+	case AlertActivityKindNotificationFailed:
+		return true
+	case AlertActivityKindNotificationSent:
 		return true
 	case AlertActivityKindResolved:
 		return true
@@ -163,6 +169,150 @@ func (e AlertStatus) Valid() bool {
 	}
 }
 
+// Defines values for ChannelDisabledReason.
+const (
+	Admin ChannelDisabledReason = "admin"
+	Gone  ChannelDisabledReason = "gone"
+)
+
+// Valid indicates whether the value is a known member of the ChannelDisabledReason enum.
+func (e ChannelDisabledReason) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case Gone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelKind.
+const (
+	ChannelKindEmail   ChannelKind = "email"
+	ChannelKindWebhook ChannelKind = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the ChannelKind enum.
+func (e ChannelKind) Valid() bool {
+	switch e {
+	case ChannelKindEmail:
+		return true
+	case ChannelKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelNotifyOn.
+const (
+	ChannelNotifyOnAcknowledged ChannelNotifyOn = "acknowledged"
+	ChannelNotifyOnResolved     ChannelNotifyOn = "resolved"
+	ChannelNotifyOnTriggered    ChannelNotifyOn = "triggered"
+)
+
+// Valid indicates whether the value is a known member of the ChannelNotifyOn enum.
+func (e ChannelNotifyOn) Valid() bool {
+	switch e {
+	case ChannelNotifyOnAcknowledged:
+		return true
+	case ChannelNotifyOnResolved:
+		return true
+	case ChannelNotifyOnTriggered:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailChannelCreateKind.
+const (
+	EmailChannelCreateKindEmail EmailChannelCreateKind = "email"
+)
+
+// Valid indicates whether the value is a known member of the EmailChannelCreateKind enum.
+func (e EmailChannelCreateKind) Valid() bool {
+	switch e {
+	case EmailChannelCreateKindEmail:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationFailureCode.
+const (
+	AttemptsExhausted  NotificationFailureCode = "attempts_exhausted"
+	ChannelDeleted     NotificationFailureCode = "channel_deleted"
+	ChannelGone        NotificationFailureCode = "channel_gone"
+	PermanentRejection NotificationFailureCode = "permanent_rejection"
+)
+
+// Valid indicates whether the value is a known member of the NotificationFailureCode enum.
+func (e NotificationFailureCode) Valid() bool {
+	switch e {
+	case AttemptsExhausted:
+		return true
+	case ChannelDeleted:
+		return true
+	case ChannelGone:
+		return true
+	case PermanentRejection:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationStatus.
+const (
+	Failed  NotificationStatus = "failed"
+	Pending NotificationStatus = "pending"
+	Sending NotificationStatus = "sending"
+	Sent    NotificationStatus = "sent"
+)
+
+// Valid indicates whether the value is a known member of the NotificationStatus enum.
+func (e NotificationStatus) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Pending:
+		return true
+	case Sending:
+		return true
+	case Sent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationTrigger.
+const (
+	NotificationTriggerAcknowledged NotificationTrigger = "acknowledged"
+	NotificationTriggerResolved     NotificationTrigger = "resolved"
+	NotificationTriggerTest         NotificationTrigger = "test"
+	NotificationTriggerTriggered    NotificationTrigger = "triggered"
+)
+
+// Valid indicates whether the value is a known member of the NotificationTrigger enum.
+func (e NotificationTrigger) Valid() bool {
+	switch e {
+	case NotificationTriggerAcknowledged:
+		return true
+	case NotificationTriggerResolved:
+		return true
+	case NotificationTriggerTest:
+		return true
+	case NotificationTriggerTriggered:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OriginKind.
 const (
 	OriginKindGrafana       OriginKind = "grafana"
@@ -220,6 +370,45 @@ func (e ResolverKind) Valid() bool {
 	case Origin:
 		return true
 	case Principal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookChannelCreateKind.
+const (
+	WebhookChannelCreateKindWebhook WebhookChannelCreateKind = "webhook"
+)
+
+// Valid indicates whether the value is a known member of the WebhookChannelCreateKind enum.
+func (e WebhookChannelCreateKind) Valid() bool {
+	switch e {
+	case WebhookChannelCreateKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookFormat.
+const (
+	Discord WebhookFormat = "discord"
+	Generic WebhookFormat = "generic"
+	Slack   WebhookFormat = "slack"
+	Teams   WebhookFormat = "teams"
+)
+
+// Valid indicates whether the value is a known member of the WebhookFormat enum.
+func (e WebhookFormat) Valid() bool {
+	switch e {
+	case Discord:
+		return true
+	case Generic:
+		return true
+	case Slack:
+		return true
+	case Teams:
 		return true
 	default:
 		return false
@@ -290,6 +479,8 @@ type Alert struct {
 // AlertActivity One entry in the history of an alert. A grouped trigger writes no activity.
 // `occurrenceCount` is the `occurrenceCount` of the alert at the time of the activity.
 // Example: a `resolved` activity of an alert with 5 grouped triggers has 5.
+// The kinds `notification_sent` and `notification_failed` have no `actor`, because the service sends the notification with no principal.
+// They have `notificationId` and `channelId`. The other kinds have neither.
 type AlertActivity struct {
 	// Actor The principal that did the activity. Not present for an activity of an origin.
 	Actor *AlertPrincipal `json:"actor,omitempty"`
@@ -300,11 +491,17 @@ type AlertActivity struct {
 	// At Time of the activity.
 	At time.Time `json:"at"`
 
+	// ChannelId ID of the channel. Only for the kinds `notification_sent` and `notification_failed`.
+	ChannelId *ResourceId `json:"channelId,omitempty"`
+
 	// Id ID of the activity.
 	Id ResourceId `json:"id"`
 
 	// Kind Kind of the activity.
 	Kind AlertActivityKind `json:"kind"`
+
+	// NotificationId ID of the notification. Only for the kinds `notification_sent` and `notification_failed`.
+	NotificationId *ResourceId `json:"notificationId,omitempty"`
 
 	// OccurrenceCount The `occurrenceCount` of the alert at the time of the activity.
 	OccurrenceCount *int32 `json:"occurrenceCount,omitempty"`
@@ -542,9 +739,56 @@ type AlertSummary = string
 // AppKey Key of an application, for example `helpdesk` or `customer_portal`.
 type AppKey = string
 
+// ChannelAddress An email address of a channel. The contract checks the length and that the address has no control character and no space.
+// The service checks the form of the address. The addresses are personal data, so they are only in channel responses.
+type ChannelAddress = string
+
+// ChannelDisabledReason Why a channel is disabled. `admin`: an admin set `enabled` to `false`. `gone`: the receiver answered with 410. The automatic disable writes an audit entry with the action `pager:notification_channel:disable`, the actor `system`, the ID of the channel, and the reason `gone`.
+type ChannelDisabledReason string
+
+// ChannelKind Kind of a notification channel.
+type ChannelKind string
+
+// ChannelNotifyOn An alert change that a channel can send.
+type ChannelNotifyOn string
+
+// ChannelSigningSecret Signing secret of a `generic` webhook channel. It is `whsec_` and the standard base64 of 32 random bytes.
+// The rules are the rules of the events webhooks in `docs/conventions.md`.
+type ChannelSigningSecret = string
+
+// ChannelWebhookUrl Receiver URL of a webhook channel. A maximum of 2048 characters. The schema has no scheme pattern.
+// The URL is a secret, because the URL of Slack, Teams, and Discord has a token in its path. It is write-only: only create and update requests have it. No response has it.
+// The rules are the rules of `docs/conventions.md`, section "Outgoing webhooks". The scheme is `https`, or `http` only when the operator allows it.
+// The URL has no user info and no fragment. The address rules apply. A violation of the form gives 422 `invalid_webhook_url`. A refused address gives 422 `webhook_url_refused`.
+type ChannelWebhookUrl = string
+
 // DedupKey Key that groups the triggers of one problem. A caller chooses it.
 // The key of an alert is the origin and the `dedupKey`.
 type DedupKey = string
+
+// EmailChannelCreate Request to create an email channel. The sender address is a setting of the pager service.
+type EmailChannelCreate struct {
+	// Addresses Email addresses. 1 to 20 addresses.
+	Addresses []ChannelAddress `json:"addresses"`
+
+	// Enabled `false` to make the channel disabled. The default is `true`.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Kind Kind of the channel.
+	Kind EmailChannelCreateKind `json:"kind"`
+
+	// MinSeverity The channel gets only alerts with this severity or a higher severity. The default is `warning`.
+	MinSeverity *AlertSeverity `json:"minSeverity,omitempty"`
+
+	// Name Name of the channel.
+	Name NotificationChannelName `json:"name"`
+
+	// NotifyOn The alert changes that the channel gets. A set with no duplicate. The default is all 3.
+	NotifyOn *[]ChannelNotifyOn `json:"notifyOn,omitempty"`
+}
+
+// EmailChannelCreateKind Kind of the channel.
+type EmailChannelCreateKind string
 
 // FieldError One incorrect field of a request.
 type FieldError struct {
@@ -660,6 +904,156 @@ type GrafanaWebhookPayload struct {
 // A set of labels has a maximum of 32 entries.
 // The OpenAPI 3.0 schema cannot limit a key or the number of entries, so the service checks them and gives 422 `validation_failed`.
 type LabelValue = string
+
+// Notification One send of one alert change to one channel. The notification log has no webhook URL and no email address.
+// `lastErrorKind` is a short code of the last error, for example `timeout` or `tls`. It has no text of the receiver.
+type Notification struct {
+	// AlertId ID of the alert. Not present for a test notification.
+	AlertId *ResourceId `json:"alertId,omitempty"`
+
+	// Attempts Number of send attempts.
+	Attempts int32 `json:"attempts"`
+
+	// ChannelId ID of the channel.
+	ChannelId ResourceId `json:"channelId"`
+
+	// CreatedAt Time when the notification was created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// FailureCode Reason of the failure. Only if `status` is `failed`.
+	FailureCode *NotificationFailureCode `json:"failureCode,omitempty"`
+
+	// Id ID of the notification.
+	Id ResourceId `json:"id"`
+
+	// LastErrorKind Short code of the last error.
+	LastErrorKind *string `json:"lastErrorKind,omitempty"`
+
+	// SentAt Time when the send succeeded. Only if `status` is `sent`.
+	SentAt *time.Time `json:"sentAt,omitempty"`
+
+	// Status Status of the notification.
+	Status NotificationStatus `json:"status"`
+
+	// Trigger What caused the notification.
+	Trigger NotificationTrigger `json:"trigger"`
+
+	// UpdatedAt Time when the notification was changed.
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// NotificationChannel A place where the pager sends the changes of an alert. Each enabled channel gets each alert change that passes `minSeverity` and `notifyOn`.
+// The response has no webhook URL. It has only `urlHost`. It has no signing secret.
+// Each channel response has the no-store headers, because the addresses are personal data.
+type NotificationChannel struct {
+	// Addresses Email addresses. Only for the kind `email`.
+	Addresses *[]ChannelAddress `json:"addresses,omitempty"`
+
+	// CreatedAt Time when the channel was created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DisabledReason Reason, if `enabled` is `false`.
+	DisabledReason *ChannelDisabledReason `json:"disabledReason,omitempty"`
+
+	// Enabled `false` if the channel does not get notifications.
+	Enabled bool `json:"enabled"`
+
+	// Format Format of the body. Only for the kind `webhook`.
+	Format *WebhookFormat `json:"format,omitempty"`
+
+	// Id ID of the channel.
+	Id ResourceId `json:"id"`
+
+	// Kind Kind of the channel.
+	Kind ChannelKind `json:"kind"`
+
+	// MinSeverity The channel gets only alerts with this severity or a higher severity. The default is `warning`.
+	MinSeverity AlertSeverity `json:"minSeverity"`
+
+	// Name Name of the channel.
+	Name NotificationChannelName `json:"name"`
+
+	// NotifyOn The alert changes that the channel gets. A set with no duplicate. The default is all 3.
+	NotifyOn []ChannelNotifyOn `json:"notifyOn"`
+
+	// UpdatedAt Time when the channel was changed.
+	UpdatedAt time.Time `json:"updatedAt"`
+
+	// UrlHost Host and port of the receiver URL. Only for the kind `webhook`. It has no scheme, no path, and no query.
+	UrlHost *string `json:"urlHost,omitempty"`
+}
+
+// NotificationChannelCreate Request to create a channel. The body is an email channel or a webhook channel. A body with fields of both kinds is not valid.
+type NotificationChannelCreate struct {
+	union json.RawMessage
+}
+
+// NotificationChannelName Name of a notification channel. It is unique.
+type NotificationChannelName = string
+
+// NotificationChannelPage One page of notification channels. The order is `createdAt` descending, then `id` descending.
+type NotificationChannelPage struct {
+	// Items Items of the page.
+	Items []NotificationChannel `json:"items"`
+
+	// NextPageToken Token for the next page. No value means that this is the last page.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// NotificationChannelUpdate Request to change a channel. A field that is not in the body does not change. A body with no field gives 400 `empty_update`.
+// `kind` and `format` cannot change. To change them, an admin deletes the channel and creates a new one.
+// A field of the other kind (`addresses` for a webhook channel, `url` for an email channel) gives 422 `validation_failed`.
+// `enabled` `false` sets `disabledReason` to `admin`. `enabled` `true` clears `disabledReason`, also the value `gone`.
+type NotificationChannelUpdate struct {
+	// Addresses Email addresses. Only for an email channel.
+	Addresses *[]ChannelAddress `json:"addresses,omitempty"`
+
+	// Enabled `false` to disable the channel. `true` to enable it.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// MinSeverity The channel gets only alerts with this severity or a higher severity.
+	MinSeverity *AlertSeverity `json:"minSeverity,omitempty"`
+
+	// Name Name of the channel.
+	Name *NotificationChannelName `json:"name,omitempty"`
+
+	// NotifyOn The alert changes that the channel gets. A set with no duplicate.
+	NotifyOn *[]ChannelNotifyOn `json:"notifyOn,omitempty"`
+
+	// Url Receiver URL. Only for a webhook channel. It is write-only.
+	Url *ChannelWebhookUrl `json:"url,omitempty"`
+}
+
+// NotificationChannelWithSecret A channel with its signing secret. The secret is in the response of the create and the rotate operations only.
+// Only a `generic` webhook channel has a secret. `slack`, `teams`, `discord`, and email channels have none.
+// The service shows the secret one time. After a rotation, the previous secret also signs for 24 hours.
+type NotificationChannelWithSecret struct {
+	// Channel The channel.
+	Channel NotificationChannel `json:"channel"`
+
+	// SigningSecret The signing secret. It is not present for a channel with no signing secret.
+	SigningSecret *ChannelSigningSecret `json:"signingSecret,omitempty"`
+}
+
+// NotificationFailureCode Why a notification failed. A client must accept a value that it does not know, because a later release can add values.
+// `permanent_rejection`: the receiver refused the notification and a retry cannot help.
+// `attempts_exhausted`: all attempts failed. `channel_gone`: the receiver answered with 410. `channel_deleted`: an admin deleted the channel.
+type NotificationFailureCode string
+
+// NotificationPage One page of notifications. The order is `createdAt` descending, then `id` descending.
+type NotificationPage struct {
+	// Items Items of the page.
+	Items []Notification `json:"items"`
+
+	// NextPageToken Token for the next page. No value means that this is the last page.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+}
+
+// NotificationStatus Status of a notification.
+type NotificationStatus string
+
+// NotificationTrigger What caused a notification. `test` is a test notification of a channel.
+type NotificationTrigger string
 
 // OriginKind Kind of the origin of an alert.
 type OriginKind string
@@ -1048,6 +1442,36 @@ type ResourceRefId = string
 // ResourceType Type of a resource, for example `ticket`.
 type ResourceType = string
 
+// WebhookChannelCreate Request to create a webhook channel.
+type WebhookChannelCreate struct {
+	// Enabled `false` to make the channel disabled. The default is `true`.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Format Format of the body.
+	Format WebhookFormat `json:"format"`
+
+	// Kind Kind of the channel.
+	Kind WebhookChannelCreateKind `json:"kind"`
+
+	// MinSeverity The channel gets only alerts with this severity or a higher severity. The default is `warning`.
+	MinSeverity *AlertSeverity `json:"minSeverity,omitempty"`
+
+	// Name Name of the channel.
+	Name NotificationChannelName `json:"name"`
+
+	// NotifyOn The alert changes that the channel gets. A set with no duplicate. The default is all 3.
+	NotifyOn *[]ChannelNotifyOn `json:"notifyOn,omitempty"`
+
+	// Url Receiver URL. It is write-only.
+	Url ChannelWebhookUrl `json:"url"`
+}
+
+// WebhookChannelCreateKind Kind of the channel.
+type WebhookChannelCreateKind string
+
+// WebhookFormat Format of the body of a webhook channel.
+type WebhookFormat string
+
 // AlertFiltersApp Key of an application, for example `helpdesk` or `customer_portal`.
 type AlertFiltersApp = AppKey
 
@@ -1123,6 +1547,33 @@ type AlertActivitiesListParams struct {
 	PageSize *CursorPageParamsPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// NotificationsListParams defines parameters for NotificationsList.
+type NotificationsListParams struct {
+	// PageToken Opaque token from `nextPageToken` of the previous page.
+	PageToken *CursorPageParamsPageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// PageSize Maximum number of items in the page.
+	PageSize *CursorPageParamsPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// NotificationChannelsListParams defines parameters for NotificationChannelsList.
+type NotificationChannelsListParams struct {
+	// PageToken Opaque token from `nextPageToken` of the previous page.
+	PageToken *CursorPageParamsPageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// PageSize Maximum number of items in the page.
+	PageSize *CursorPageParamsPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
+// NotificationChannelsListNotificationsParams defines parameters for NotificationChannelsListNotifications.
+type NotificationChannelsListNotificationsParams struct {
+	// PageToken Opaque token from `nextPageToken` of the previous page.
+	PageToken *CursorPageParamsPageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+
+	// PageSize Maximum number of items in the page.
+	PageSize *CursorPageParamsPageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // AlertSourcesCreateJSONRequestBody defines body for AlertSourcesCreate for application/json ContentType.
 type AlertSourcesCreateJSONRequestBody = AlertSourceCreate
 
@@ -1137,6 +1588,12 @@ type AlertsCreateJSONRequestBody = AlertIntake
 
 // GrafanaIntakeReceiveJSONRequestBody defines body for GrafanaIntakeReceive for application/json ContentType.
 type GrafanaIntakeReceiveJSONRequestBody = GrafanaWebhookPayload
+
+// NotificationChannelsCreateJSONRequestBody defines body for NotificationChannelsCreate for application/json ContentType.
+type NotificationChannelsCreateJSONRequestBody = NotificationChannelCreate
+
+// NotificationChannelsUpdateJSONRequestBody defines body for NotificationChannelsUpdate for application/json ContentType.
+type NotificationChannelsUpdateJSONRequestBody = NotificationChannelUpdate
 
 // Getter for additional properties for GrafanaAlert. Returns the specified
 // element and whether it was found
@@ -1630,6 +2087,68 @@ func (a GrafanaWebhookPayload) MarshalJSON() ([]byte, error) {
 	return json.Marshal(object)
 }
 
+// AsEmailChannelCreate returns the union data inside the NotificationChannelCreate as a EmailChannelCreate
+func (t NotificationChannelCreate) AsEmailChannelCreate() (EmailChannelCreate, error) {
+	var body EmailChannelCreate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEmailChannelCreate overwrites any union data inside the NotificationChannelCreate as the provided EmailChannelCreate
+func (t *NotificationChannelCreate) FromEmailChannelCreate(v EmailChannelCreate) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEmailChannelCreate performs a merge with any union data inside the NotificationChannelCreate, using the provided EmailChannelCreate
+func (t *NotificationChannelCreate) MergeEmailChannelCreate(v EmailChannelCreate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWebhookChannelCreate returns the union data inside the NotificationChannelCreate as a WebhookChannelCreate
+func (t NotificationChannelCreate) AsWebhookChannelCreate() (WebhookChannelCreate, error) {
+	var body WebhookChannelCreate
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWebhookChannelCreate overwrites any union data inside the NotificationChannelCreate as the provided WebhookChannelCreate
+func (t *NotificationChannelCreate) FromWebhookChannelCreate(v WebhookChannelCreate) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWebhookChannelCreate performs a merge with any union data inside the NotificationChannelCreate, using the provided WebhookChannelCreate
+func (t *NotificationChannelCreate) MergeWebhookChannelCreate(v WebhookChannelCreate) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t NotificationChannelCreate) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *NotificationChannelCreate) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
@@ -1666,11 +2185,38 @@ type ServerInterface interface {
 	// (GET /v1/alerts/{id}/activities)
 	AlertActivitiesList(w http.ResponseWriter, r *http.Request, id ResourceId, params AlertActivitiesListParams)
 
+	// (GET /v1/alerts/{id}/notifications)
+	NotificationsList(w http.ResponseWriter, r *http.Request, id ResourceId, params NotificationsListParams)
+
 	// (POST /v1/alerts/{id}/resolve)
 	AlertsResolve(w http.ResponseWriter, r *http.Request, id ResourceId)
 
 	// (POST /v1/intake/grafana)
 	GrafanaIntakeReceive(w http.ResponseWriter, r *http.Request)
+
+	// (GET /v1/notification-channels)
+	NotificationChannelsList(w http.ResponseWriter, r *http.Request, params NotificationChannelsListParams)
+
+	// (POST /v1/notification-channels)
+	NotificationChannelsCreate(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /v1/notification-channels/{id})
+	NotificationChannelsDelete(w http.ResponseWriter, r *http.Request, id ResourceId)
+
+	// (GET /v1/notification-channels/{id})
+	NotificationChannelsGet(w http.ResponseWriter, r *http.Request, id ResourceId)
+
+	// (PATCH /v1/notification-channels/{id})
+	NotificationChannelsUpdate(w http.ResponseWriter, r *http.Request, id ResourceId)
+
+	// (GET /v1/notification-channels/{id}/notifications)
+	NotificationChannelsListNotifications(w http.ResponseWriter, r *http.Request, id ResourceId, params NotificationChannelsListNotificationsParams)
+
+	// (POST /v1/notification-channels/{id}/rotate-secret)
+	NotificationChannelsRotateSecret(w http.ResponseWriter, r *http.Request, id ResourceId)
+
+	// (POST /v1/notification-channels/{id}/test)
+	NotificationChannelsTest(w http.ResponseWriter, r *http.Request, id ResourceId)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2104,6 +2650,61 @@ func (siw *ServerInterfaceWrapper) AlertActivitiesList(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// NotificationsList operation middleware
+func (siw *ServerInterfaceWrapper) NotificationsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params NotificationsListParams
+
+	// ------------- Optional query parameter "pageToken" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageToken", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageToken"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageToken", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationsList(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AlertsResolve operation middleware
 func (siw *ServerInterfaceWrapper) AlertsResolve(w http.ResponseWriter, r *http.Request) {
 
@@ -2135,6 +2736,251 @@ func (siw *ServerInterfaceWrapper) GrafanaIntakeReceive(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GrafanaIntakeReceive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsList operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params NotificationChannelsListParams
+
+	// ------------- Optional query parameter "pageToken" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageToken", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageToken"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageToken", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsCreate operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsCreate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsCreate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsDelete operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsDelete(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsGet operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsGet(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsUpdate operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsUpdate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsListNotifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params NotificationChannelsListNotificationsParams
+
+	// ------------- Optional query parameter "pageToken" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageToken", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageToken"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageToken", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsListNotifications(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsRotateSecret operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsRotateSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsRotateSecret(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// NotificationChannelsTest operation middleware
+func (siw *ServerInterfaceWrapper) NotificationChannelsTest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ResourceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NotificationChannelsTest(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2275,8 +3121,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/alerts/{id}", wrapper.AlertsGet)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/alerts/{id}/acknowledge", wrapper.AlertsAcknowledge)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/alerts/{id}/activities", wrapper.AlertActivitiesList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/alerts/{id}/notifications", wrapper.NotificationsList)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/alerts/{id}/resolve", wrapper.AlertsResolve)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/intake/grafana", wrapper.GrafanaIntakeReceive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notification-channels", wrapper.NotificationChannelsList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/notification-channels", wrapper.NotificationChannelsCreate)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/notification-channels/{id}", wrapper.NotificationChannelsDelete)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notification-channels/{id}", wrapper.NotificationChannelsGet)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/notification-channels/{id}", wrapper.NotificationChannelsUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/notification-channels/{id}/notifications", wrapper.NotificationChannelsListNotifications)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/notification-channels/{id}/rotate-secret", wrapper.NotificationChannelsRotateSecret)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/notification-channels/{id}/test", wrapper.NotificationChannelsTest)
 
 	return m
 }
@@ -4662,6 +5517,213 @@ func (response AlertActivitiesList503ApplicationProblemPlusJSONResponse) VisitAl
 	return err
 }
 
+type NotificationsListRequestObject struct {
+	Id     ResourceId `json:"id"`
+	Params NotificationsListParams
+}
+
+type NotificationsListResponseObject interface {
+	VisitNotificationsListResponse(w http.ResponseWriter) error
+}
+
+type NotificationsList200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList200JSONResponse struct {
+	Body    NotificationPage
+	Headers NotificationsList200ResponseHeaders
+}
+
+func (response NotificationsList200JSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationsList400ResponseHeaders
+}
+
+func (response NotificationsList400ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationsList401ResponseHeaders
+}
+
+func (response NotificationsList401ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationsList403ResponseHeaders
+}
+
+func (response NotificationsList403ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationsList404ResponseHeaders
+}
+
+func (response NotificationsList404ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationsList429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationsList429ResponseHeaders
+}
+
+func (response NotificationsList429ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationsList500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationsList500ResponseHeaders
+}
+
+func (response NotificationsList500ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationsList503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationsList503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationsList503ResponseHeaders
+}
+
+func (response NotificationsList503ApplicationProblemPlusJSONResponse) VisitNotificationsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AlertsResolveRequestObject struct {
 	Id ResourceId `json:"id"`
 }
@@ -5092,6 +6154,1744 @@ func (response GrafanaIntakeReceive503ApplicationProblemPlusJSONResponse) VisitG
 	return err
 }
 
+type NotificationChannelsListRequestObject struct {
+	Params NotificationChannelsListParams
+}
+
+type NotificationChannelsListResponseObject interface {
+	VisitNotificationChannelsListResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsList200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsList200JSONResponse struct {
+	Body    NotificationChannelPage
+	Headers NotificationChannelsList200ResponseHeaders
+}
+
+func (response NotificationChannelsList200JSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsList400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsList400ResponseHeaders
+}
+
+func (response NotificationChannelsList400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsList401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsList401ResponseHeaders
+}
+
+func (response NotificationChannelsList401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsList403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsList403ResponseHeaders
+}
+
+func (response NotificationChannelsList403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsList429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsList429ResponseHeaders
+}
+
+func (response NotificationChannelsList429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsList500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsList500ResponseHeaders
+}
+
+func (response NotificationChannelsList500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsList503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsList503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsList503ResponseHeaders
+}
+
+func (response NotificationChannelsList503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreateRequestObject struct {
+	Body *NotificationChannelsCreateJSONRequestBody
+}
+
+type NotificationChannelsCreateResponseObject interface {
+	VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsCreate201ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate201JSONResponse struct {
+	Body    NotificationChannelWithSecret
+	Headers NotificationChannelsCreate201ResponseHeaders
+}
+
+func (response NotificationChannelsCreate201JSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsCreate400ResponseHeaders
+}
+
+func (response NotificationChannelsCreate400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsCreate401ResponseHeaders
+}
+
+func (response NotificationChannelsCreate401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsCreate403ResponseHeaders
+}
+
+func (response NotificationChannelsCreate403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate409ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate409ApplicationProblemPlusJSONResponse struct {
+	Body    PagerConflict
+	Headers NotificationChannelsCreate409ResponseHeaders
+}
+
+func (response NotificationChannelsCreate409ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate422ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate422ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnprocessableContent
+	Headers NotificationChannelsCreate422ResponseHeaders
+}
+
+func (response NotificationChannelsCreate422ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsCreate429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsCreate429ResponseHeaders
+}
+
+func (response NotificationChannelsCreate429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsCreate500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsCreate500ResponseHeaders
+}
+
+func (response NotificationChannelsCreate500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsCreate503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsCreate503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsCreate503ResponseHeaders
+}
+
+func (response NotificationChannelsCreate503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDeleteRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type NotificationChannelsDeleteResponseObject interface {
+	VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsDelete204ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete204Response struct {
+	Headers NotificationChannelsDelete204ResponseHeaders
+}
+
+func (response NotificationChannelsDelete204Response) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(204)
+	return nil
+}
+
+type NotificationChannelsDelete400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsDelete400ResponseHeaders
+}
+
+func (response NotificationChannelsDelete400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsDelete401ResponseHeaders
+}
+
+func (response NotificationChannelsDelete401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsDelete403ResponseHeaders
+}
+
+func (response NotificationChannelsDelete403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsDelete404ResponseHeaders
+}
+
+func (response NotificationChannelsDelete404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsDelete429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsDelete429ResponseHeaders
+}
+
+func (response NotificationChannelsDelete429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsDelete500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsDelete500ResponseHeaders
+}
+
+func (response NotificationChannelsDelete500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsDelete503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsDelete503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsDelete503ResponseHeaders
+}
+
+func (response NotificationChannelsDelete503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGetRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type NotificationChannelsGetResponseObject interface {
+	VisitNotificationChannelsGetResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsGet200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet200JSONResponse struct {
+	Body    NotificationChannel
+	Headers NotificationChannelsGet200ResponseHeaders
+}
+
+func (response NotificationChannelsGet200JSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsGet400ResponseHeaders
+}
+
+func (response NotificationChannelsGet400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsGet401ResponseHeaders
+}
+
+func (response NotificationChannelsGet401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsGet403ResponseHeaders
+}
+
+func (response NotificationChannelsGet403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsGet404ResponseHeaders
+}
+
+func (response NotificationChannelsGet404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsGet429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsGet429ResponseHeaders
+}
+
+func (response NotificationChannelsGet429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsGet500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsGet500ResponseHeaders
+}
+
+func (response NotificationChannelsGet500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsGet503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsGet503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsGet503ResponseHeaders
+}
+
+func (response NotificationChannelsGet503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdateRequestObject struct {
+	Id   ResourceId `json:"id"`
+	Body *NotificationChannelsUpdateJSONRequestBody
+}
+
+type NotificationChannelsUpdateResponseObject interface {
+	VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsUpdate200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate200JSONResponse struct {
+	Body    NotificationChannel
+	Headers NotificationChannelsUpdate200ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate200JSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsUpdate400ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsUpdate401ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsUpdate403ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsUpdate404ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate409ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate409ApplicationProblemPlusJSONResponse struct {
+	Body    PagerConflict
+	Headers NotificationChannelsUpdate409ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate409ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate422ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate422ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnprocessableContent
+	Headers NotificationChannelsUpdate422ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate422ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsUpdate429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsUpdate429ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsUpdate500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsUpdate500ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsUpdate503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsUpdate503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsUpdate503ResponseHeaders
+}
+
+func (response NotificationChannelsUpdate503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotificationsRequestObject struct {
+	Id     ResourceId `json:"id"`
+	Params NotificationChannelsListNotificationsParams
+}
+
+type NotificationChannelsListNotificationsResponseObject interface {
+	VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsListNotifications200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications200JSONResponse struct {
+	Body    NotificationPage
+	Headers NotificationChannelsListNotifications200ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications200JSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsListNotifications400ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsListNotifications401ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsListNotifications403ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsListNotifications404ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsListNotifications429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsListNotifications429ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsListNotifications500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsListNotifications500ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsListNotifications503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsListNotifications503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsListNotifications503ResponseHeaders
+}
+
+func (response NotificationChannelsListNotifications503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecretRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type NotificationChannelsRotateSecretResponseObject interface {
+	VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsRotateSecret200ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret200JSONResponse struct {
+	Body    NotificationChannelWithSecret
+	Headers NotificationChannelsRotateSecret200ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret200JSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsRotateSecret400ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsRotateSecret401ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsRotateSecret403ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsRotateSecret404ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret409ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret409ApplicationProblemPlusJSONResponse struct {
+	Body    PagerConflict
+	Headers NotificationChannelsRotateSecret409ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret409ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsRotateSecret429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsRotateSecret429ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsRotateSecret500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsRotateSecret500ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsRotateSecret503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsRotateSecret503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsRotateSecret503ResponseHeaders
+}
+
+func (response NotificationChannelsRotateSecret503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsRotateSecretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTestRequestObject struct {
+	Id ResourceId `json:"id"`
+}
+
+type NotificationChannelsTestResponseObject interface {
+	VisitNotificationChannelsTestResponse(w http.ResponseWriter) error
+}
+
+type NotificationChannelsTest202ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest202JSONResponse struct {
+	Body    Notification
+	Headers NotificationChannelsTest202ResponseHeaders
+}
+
+func (response NotificationChannelsTest202JSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest400ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest400ApplicationProblemPlusJSONResponse struct {
+	Body    PagerBadRequest
+	Headers NotificationChannelsTest400ResponseHeaders
+}
+
+func (response NotificationChannelsTest400ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest401ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest401ApplicationProblemPlusJSONResponse struct {
+	Body    PagerUnauthorized
+	Headers NotificationChannelsTest401ResponseHeaders
+}
+
+func (response NotificationChannelsTest401ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest403ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest403ApplicationProblemPlusJSONResponse struct {
+	Body    PagerForbidden
+	Headers NotificationChannelsTest403ResponseHeaders
+}
+
+func (response NotificationChannelsTest403ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest404ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest404ApplicationProblemPlusJSONResponse struct {
+	Body    PagerNotFound
+	Headers NotificationChannelsTest404ResponseHeaders
+}
+
+func (response NotificationChannelsTest404ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest409ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest409ApplicationProblemPlusJSONResponse struct {
+	Body    PagerConflict
+	Headers NotificationChannelsTest409ResponseHeaders
+}
+
+func (response NotificationChannelsTest409ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest429ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   int32
+}
+
+type NotificationChannelsTest429ApplicationProblemPlusJSONResponse struct {
+	Body    PagerTooManyRequests
+	Headers NotificationChannelsTest429ResponseHeaders
+}
+
+func (response NotificationChannelsTest429ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.Header().Set("Retry-After", fmt.Sprint(response.Headers.RetryAfter))
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest500ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+}
+
+type NotificationChannelsTest500ApplicationProblemPlusJSONResponse struct {
+	Body    PagerInternalServerError
+	Headers NotificationChannelsTest500ResponseHeaders
+}
+
+func (response NotificationChannelsTest500ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NotificationChannelsTest503ResponseHeaders struct {
+	CacheControl string
+	Pragma       string
+	RetryAfter   *int32
+}
+
+type NotificationChannelsTest503ApplicationProblemPlusJSONResponse struct {
+	Body    PagerServiceUnavailable
+	Headers NotificationChannelsTest503ResponseHeaders
+}
+
+func (response NotificationChannelsTest503ApplicationProblemPlusJSONResponse) VisitNotificationChannelsTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Cache-Control", fmt.Sprint(response.Headers.CacheControl))
+	w.Header().Set("Pragma", fmt.Sprint(response.Headers.Pragma))
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -5128,11 +7928,38 @@ type StrictServerInterface interface {
 	// (GET /v1/alerts/{id}/activities)
 	AlertActivitiesList(ctx context.Context, request AlertActivitiesListRequestObject) (AlertActivitiesListResponseObject, error)
 
+	// (GET /v1/alerts/{id}/notifications)
+	NotificationsList(ctx context.Context, request NotificationsListRequestObject) (NotificationsListResponseObject, error)
+
 	// (POST /v1/alerts/{id}/resolve)
 	AlertsResolve(ctx context.Context, request AlertsResolveRequestObject) (AlertsResolveResponseObject, error)
 
 	// (POST /v1/intake/grafana)
 	GrafanaIntakeReceive(ctx context.Context, request GrafanaIntakeReceiveRequestObject) (GrafanaIntakeReceiveResponseObject, error)
+
+	// (GET /v1/notification-channels)
+	NotificationChannelsList(ctx context.Context, request NotificationChannelsListRequestObject) (NotificationChannelsListResponseObject, error)
+
+	// (POST /v1/notification-channels)
+	NotificationChannelsCreate(ctx context.Context, request NotificationChannelsCreateRequestObject) (NotificationChannelsCreateResponseObject, error)
+
+	// (DELETE /v1/notification-channels/{id})
+	NotificationChannelsDelete(ctx context.Context, request NotificationChannelsDeleteRequestObject) (NotificationChannelsDeleteResponseObject, error)
+
+	// (GET /v1/notification-channels/{id})
+	NotificationChannelsGet(ctx context.Context, request NotificationChannelsGetRequestObject) (NotificationChannelsGetResponseObject, error)
+
+	// (PATCH /v1/notification-channels/{id})
+	NotificationChannelsUpdate(ctx context.Context, request NotificationChannelsUpdateRequestObject) (NotificationChannelsUpdateResponseObject, error)
+
+	// (GET /v1/notification-channels/{id}/notifications)
+	NotificationChannelsListNotifications(ctx context.Context, request NotificationChannelsListNotificationsRequestObject) (NotificationChannelsListNotificationsResponseObject, error)
+
+	// (POST /v1/notification-channels/{id}/rotate-secret)
+	NotificationChannelsRotateSecret(ctx context.Context, request NotificationChannelsRotateSecretRequestObject) (NotificationChannelsRotateSecretResponseObject, error)
+
+	// (POST /v1/notification-channels/{id}/test)
+	NotificationChannelsTest(ctx context.Context, request NotificationChannelsTestRequestObject) (NotificationChannelsTestResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -5488,6 +8315,33 @@ func (sh *strictHandler) AlertActivitiesList(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// NotificationsList operation middleware
+func (sh *strictHandler) NotificationsList(w http.ResponseWriter, r *http.Request, id ResourceId, params NotificationsListParams) {
+	var request NotificationsListRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationsList(ctx, request.(NotificationsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationsListResponseObject); ok {
+		if err := validResponse.VisitNotificationsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AlertsResolve operation middleware
 func (sh *strictHandler) AlertsResolve(w http.ResponseWriter, r *http.Request, id ResourceId) {
 	var request AlertsResolveRequestObject
@@ -5538,6 +8392,227 @@ func (sh *strictHandler) GrafanaIntakeReceive(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GrafanaIntakeReceiveResponseObject); ok {
 		if err := validResponse.VisitGrafanaIntakeReceiveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsList operation middleware
+func (sh *strictHandler) NotificationChannelsList(w http.ResponseWriter, r *http.Request, params NotificationChannelsListParams) {
+	var request NotificationChannelsListRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsList(ctx, request.(NotificationChannelsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsListResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsCreate operation middleware
+func (sh *strictHandler) NotificationChannelsCreate(w http.ResponseWriter, r *http.Request) {
+	var request NotificationChannelsCreateRequestObject
+
+	var body NotificationChannelsCreateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsCreate(ctx, request.(NotificationChannelsCreateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsCreate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsCreateResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsCreateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsDelete operation middleware
+func (sh *strictHandler) NotificationChannelsDelete(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request NotificationChannelsDeleteRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsDelete(ctx, request.(NotificationChannelsDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsDeleteResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsGet operation middleware
+func (sh *strictHandler) NotificationChannelsGet(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request NotificationChannelsGetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsGet(ctx, request.(NotificationChannelsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsGetResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsUpdate operation middleware
+func (sh *strictHandler) NotificationChannelsUpdate(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request NotificationChannelsUpdateRequestObject
+
+	request.Id = id
+
+	var body NotificationChannelsUpdateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsUpdate(ctx, request.(NotificationChannelsUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsUpdateResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsListNotifications operation middleware
+func (sh *strictHandler) NotificationChannelsListNotifications(w http.ResponseWriter, r *http.Request, id ResourceId, params NotificationChannelsListNotificationsParams) {
+	var request NotificationChannelsListNotificationsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsListNotifications(ctx, request.(NotificationChannelsListNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsListNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsListNotificationsResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsListNotificationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsRotateSecret operation middleware
+func (sh *strictHandler) NotificationChannelsRotateSecret(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request NotificationChannelsRotateSecretRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsRotateSecret(ctx, request.(NotificationChannelsRotateSecretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsRotateSecret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsRotateSecretResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsRotateSecretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// NotificationChannelsTest operation middleware
+func (sh *strictHandler) NotificationChannelsTest(w http.ResponseWriter, r *http.Request, id ResourceId) {
+	var request NotificationChannelsTestRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NotificationChannelsTest(ctx, request.(NotificationChannelsTestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NotificationChannelsTest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NotificationChannelsTestResponseObject); ok {
+		if err := validResponse.VisitNotificationChannelsTestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
