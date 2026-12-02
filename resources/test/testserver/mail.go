@@ -20,7 +20,7 @@ import (
 // The images of the email output. They are the same as in the Compose install of
 // constellation-deploy.
 const (
-	EmailImage   = "ghcr.io/techorionai/constellation-email:0.4.0"
+	EmailImage   = "ghcr.io/techorionai/constellation-email:0.5.0"
 	MailpitImage = "axllent/mailpit:v1.34.0"
 )
 
